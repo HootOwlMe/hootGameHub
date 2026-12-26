@@ -187,7 +187,7 @@ World.prototype.solvePairVelocity = function (a, b) {
   // track deepest overlap seen so far this frame (+ the tangential slide at
   // that moment — merge detection & momentum transfer in main.js use both)
   var pen = rs - d;
-  var key = a.id < b.id ? a.id * 1048576 + b.id : b.id * 1048576 + a.id;
+  var key = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id; // string key: numeric base would collide once ids pass 2^20
   var prevHit = this.contactPen.get(key);
   if (prevHit === undefined || pen > prevHit.p) {
     // tangential velocity of b relative to a, as a vector: ((b−a)·t̂) · t̂

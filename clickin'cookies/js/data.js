@@ -115,20 +115,13 @@
   /* ---------------- Consumables (temporary power-ups) ----------------
    * One-shot buffs bought with cookies. Price = baseCost (fixed)
    * + bankPct × the player's CURRENT cookie bank, so they always cost a
-   * meaningful slice of what you have on hand. Repurchasing while active
-   * re-arms the full duration.
+   * meaningful slice of what you have on hand. Not buyable while active
+   * or on cooldown (see buyConsumable in game.js).
    * effect: prodMult       → multiplies all production for durMs
    *        clickMult      → multiplies clicking power for durMs
    *        suppressGolden → no golden cookies appear while the buff is active
-   * ------------------------------------------------------------------ */
-  /* Temporary power-ups ("Consumables" store tab).
-   * Price = baseCost + bankPct × current cookie bank (evaluated at purchase),
-   * so they always cost a meaningful slice of what you hold.
-   * Cadence scales with power (weakest → strongest):
-   *   durMs      60 s / 90 s / 2 min / 3 min / 4 min
-   *   cooldownMs 10 / 15 / 20 / 25 / 30 minutes, starting when the effect ends.
-   * Not buyable while active or on cooldown. Effects are multiplicative and
-   * stack on top of golden-cookie frenzy. */
+   * Durations 30 s – 15 min; cooldowns 10–30 min, starting when the effect
+   * ends. Effects are multiplicative and stack on top of golden frenzy. */
   const CONSUMABLES = [
     { id: 'c_soda',   name: 'Crumb soda',       baseCost: 2e4,   bankPct: 0.03, durMs: 900000,  cooldownMs: 600000,  effect: { clickMult: 11 },          desc: 'Clicking power x11 for 15 minutes.' },
     { id: 'c_frenzy', name: 'Frenzy in a can',  baseCost: 5e5,   bankPct: 0.14, durMs: 30000,  cooldownMs: 900000,  effect: { prodMult: 7 },           desc: 'All cookie production x7 for 30 seconds.' },

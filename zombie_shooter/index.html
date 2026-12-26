@@ -1,0 +1,1705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zombie Ricochet</title>
+<style>
+  :root {
+    --bg-0:#0a0f0a; --bg-1:#111a11; --bg-2:#162216;
+    --panel:#141d14; --panel-2:#1a261a;
+    --green:#4caf50; --green-hi:#7ede82; --green-dim:#2c5c30;
+    --gold:#ffcf3f; --text:#e6f0e6; --text-dim:#9fb8a0;
+    --danger:#ff5d5d; --purple:#b06ee0;
+  }
+  * { box-sizing:border-box; }
+  body {
+    font-family:'Segoe UI', system-ui, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(1200px 500px at 50% -120px, rgba(126,222,130,0.10), transparent 60%),
+      repeating-linear-gradient(45deg, rgba(255,255,255,0.012) 0 2px, transparent 2px 6px),
+      linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+    background-attachment:fixed;
+    display:flex; flex-direction:column; align-items:center; gap:14px; padding:22px 16px 60px;
+  }
+  h1 {
+    margin:4px 0 0; font-size:42px; font-weight:800; letter-spacing:2px;
+    background:linear-gradient(180deg, #d4f7d6 0%, #7ede82 45%, #3f9d45 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 2px 10px rgba(126,222,130,0.35));
+  }
+  .subtitle { margin:-6px 0 2px; color:var(--text-dim); font-size:13px; letter-spacing:3px; text-transform:uppercase; }
+  canvas {
+    background:#101810; border:3px solid var(--green-dim); border-radius:12px; max-width:100%;
+    box-shadow:0 0 0 1px rgba(126,222,130,0.18), 0 18px 50px rgba(0,0,0,0.6), inset 0 0 40px rgba(0,0,0,0.4);
+    cursor:none;
+  }
+  .controls { display:flex; gap:12px; align-items:center; flex-wrap:wrap; justify-content:center; }
+  button {
+    font-size:15px; font-weight:700; padding:10px 20px; cursor:pointer; border-radius:8px;
+    border:1px solid rgba(126,222,130,0.5); color:#0c150c;
+    background:linear-gradient(180deg, #8fe393 0%, #4caf50 55%, #3d8f41 100%);
+    box-shadow:0 3px 0 #245c28, 0 6px 14px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.5);
+    text-shadow:0 1px 0 rgba(255,255,255,0.35); transition:transform 0.06s, box-shadow 0.06s, filter 0.15s;
+  }
+  button:hover:not(:disabled) { filter:brightness(1.08); }
+  button:active:not(:disabled) { transform:translateY(3px); box-shadow:0 0 0 #245c28, 0 2px 8px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.5); }
+  button:disabled { opacity:0.45; cursor:default; filter:grayscale(0.6); }
+  button.armed {
+    background:linear-gradient(180deg, #ff9a9a 0%, #e53935 55%, #a51f1b 100%);
+    border-color:#ffb3b3; box-shadow:0 3px 0 #6d1410, 0 6px 14px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.5);
+    color:#1a0505;
+  }
+  .hud-panel {
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center; align-items:stretch;
+    background:linear-gradient(180deg, rgba(26,38,26,0.9), rgba(16,24,16,0.9));
+    border:1px solid rgba(126,222,130,0.28); border-radius:10px; padding:8px 12px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .hud-chip {
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    padding:4px 14px; border-radius:8px; min-width:76px;
+    background:rgba(10,16,10,0.55); border:1px solid rgba(126,222,130,0.16);
+  }
+  .hud-chip .label { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); }
+  .hud-chip .value { font-size:19px; font-weight:800; color:var(--green-hi); font-variant-numeric:tabular-nums; }
+  .hud-chip.value-gold .value { color:var(--gold); }
+  .info { text-align:center; line-height:1.55; color:var(--text-dim); font-size:14px; max-width:920px; }
+  .info b { color:var(--text); }
+  kbd {
+    background:linear-gradient(180deg, #2a3a2a, #1a241a); padding:2px 7px; border-radius:4px;
+    border:1px solid rgba(126,222,130,0.35); border-bottom-width:2px; color:var(--green-hi); font-size:12px; font-weight:700;
+  }
+  #progressWrap {
+    width:900px; max-width:100%; height:16px; background:#0c130c;
+    border:1px solid rgba(126,222,130,0.3); border-radius:9px; overflow:hidden;
+    box-shadow:inset 0 2px 6px rgba(0,0,0,0.6);
+  }
+  #progressBar {
+    height:100%; width:0%; border-radius:9px;
+    background:linear-gradient(90deg, #3f9d45, #7ede82);
+    background-image:linear-gradient(90deg, rgba(255,255,255,0.25), transparent 40%), linear-gradient(90deg, #3f9d45, #7ede82);
+    box-shadow:0 0 12px rgba(126,222,130,0.7); transition:width 0.25s;
+  }
+  #shop, #cosmeticsShop {
+    width:900px; max-width:100%; border-radius:12px; padding:16px;
+    background:linear-gradient(180deg, var(--panel-2), var(--panel));
+    border:1px solid rgba(126,222,130,0.3);
+    box-shadow:0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  #shop { display:none; }
+  #shop > .controls strong, #cosmeticsShop > .controls strong { font-size:18px; letter-spacing:1px; color:var(--green-hi); }
+  #shopGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:12px; margin-top:12px; }
+  .card {
+    background:linear-gradient(180deg, rgba(34,48,34,0.85), rgba(24,34,24,0.85));
+    border:1px solid rgba(126,222,130,0.25); border-radius:10px; padding:12px;
+    transition:transform 0.1s, border-color 0.1s, box-shadow 0.1s;
+  }
+  .card:hover { transform:translateY(-2px); border-color:rgba(126,222,130,0.55); box-shadow:0 8px 20px rgba(0,0,0,0.4); }
+  .card h3 { margin:0 0 6px; font-size:16px; color:#fff; }
+  .card p { margin:0 0 10px; font-size:13.5px; color:var(--text-dim); line-height:1.45; }
+  .card button { font-size:13.5px; padding:7px 14px; }
+  .coin { color:var(--gold); font-weight:800; }
+  .coin-badge {
+    display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:20px;
+    background:rgba(0,0,0,0.4); border:1px solid rgba(255,207,63,0.4); font-weight:700;
+  }
+  .coin-badge::before {
+    content:''; width:16px; height:16px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff3b0, #ffcf3f 45%, #b8860b 100%);
+    box-shadow:0 0 8px rgba(255,207,63,0.7);
+  }
+  #cosmeticsShop { border-color:rgba(176,110,224,0.4); }
+  #cosmeticsShop > .controls strong { color:#d9b3f5; }
+  #cosmeticsShop .card { background:linear-gradient(180deg, rgba(40,32,54,0.85), rgba(28,22,40,0.85)); border-color:rgba(176,110,224,0.28); }
+  #cosmeticsShop .card:hover { border-color:rgba(176,110,224,0.6); }
+  .cosmeticCategory { margin-top:16px; }
+  .cosmeticCategory h2 {
+    margin:0 0 10px; font-size:16px; letter-spacing:2px; text-transform:uppercase; color:#d9b3f5;
+    padding-bottom:6px; border-bottom:1px solid rgba(176,110,224,0.3);
+  }
+  @media (max-width: 640px) { h1 { font-size:30px; } .hud-chip { min-width:60px; padding:4px 8px; } }
+</style>
+</head>
+<body>
+<h1>Zombie Ricochet</h1>
+<p class="subtitle">Aim &middot; Bounce &middot; Bury the Dead</p>
+<p class="info">
+  Stationary setup: you stand in one spot. Aim with the mouse, shoot with Click or <kbd>Space</kbd>.<br>
+  Zombies stand in fixed spots — many are blocked by walls, so you have to pick the right angle and let your bullet bounce to hit them.<br>
+  Walls are generated fresh each level, axis-aligned or angled (never enclosing a zombie, never blocking every angle).<br>
+  From Level 3, very slow <b>walker zombies</b> shuffle in from the top — up to 3 per level.<br>
+  From Level 16, <b>purple zombies</b> appear: slower than walkers, they walk straight through barriers, take 3 bullet hits to kill, and deal 2 health damage (1 if your Shield takes the first hit).<br>
+  Clear a level to open the shop: spend coins from gold coins on the field on upgrades. Upgrades and coins are saved.<br>
+  The cosmetics shop below is always open — big-bucks guns, bullets, backgrounds, zombie skins, and outfits, applied instantly.
+  Your bullet bounces off walls. If it bounces back and hits <b>you</b>, you lose a life.
+</p>
+<div class="controls">
+  <button id="startBtn">Start Game</button>
+  <button id="restartBtn">Restart</button>
+  <button id="nextBtn" disabled>Next Level</button>
+</div>
+<div class="hud-panel">
+  <div class="hud-chip"><span class="label">Level</span><span class="value" id="hudLevel">1</span></div>
+  <div class="hud-chip"><span class="label">Lives</span><span class="value" id="hudLives">3</span></div>
+  <div class="hud-chip"><span class="label">Zombies</span><span class="value" id="hudZombies">6</span></div>
+  <div class="hud-chip value-gold"><span class="label">Coins</span><span class="value" id="hudCoins">0</span></div>
+  <div class="hud-chip"><span class="label">Score</span><span class="value" id="hudScore">0</span></div>
+  <div class="hud-chip"><span class="label">Bounces</span><span class="value" id="hudBounces">—</span></div>
+  <div class="hud-chip"><span class="label">Best</span><span class="value" id="hudBest">L1</span></div>
+</div>
+<div id="progressWrap" title="Level progress"><div id="progressBar"></div></div>
+<canvas id="game" width="900" height="600"></canvas>
+<p class="info" id="message">Press Start, then aim for a ricochet angle.</p>
+
+<div id="shop">
+  <div class="controls" style="justify-content:space-between;">
+    <strong>Shop — between missions</strong>
+    <span class="coin-badge">Coins: <span class="coin" id="coinsDisplay">0</span></span>
+    <button id="resetProgressBtn" style="font-size:13px; padding:6px 10px;">Reset All Progress</button>
+  </div>
+  <p class="info" style="margin:6px 0 0;">Shoot gold coins on the field to earn. Buy before pressing Next Level.</p>
+  <div id="shopGrid"></div>
+</div>
+
+<div id="cosmeticsShop">
+  <div class="controls" style="justify-content:space-between;">
+    <strong>Cosmetics Shop</strong>
+    <span class="coin-badge">Coins: <span class="coin" id="cosmeticCoinsDisplay">0</span></span>
+  </div>
+  <p class="info" style="margin:6px 0 0;">Big-bucks looks. Buying equips instantly. Purchases are saved.</p>
+  <div id="cosmeticsGrid"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// Zombie spot pool for stationary zombies (levels draw a growing number, shuffled each level).
+const ZOMBIE_SPOTS = [
+  [120, 110], [780, 110], [450,  80], [110, 290],
+  [790, 290], [450, 320], [260, 110], [640, 110],
+  [110, 470], [790, 470], [260, 320], [640, 320],
+];
+const PLAYER_POS = { x: W/2, y: H - 65 };
+
+// Candidate barrier slots, given by centre, size and rotation (radians).
+// Generation picks a non-overlapping subset, filtered to stay clear of the
+// player and every zombie — walls stay isolated (never forming a closed
+// room), so edge ricochets always offer a way through.
+const WALL_SLOTS = [
+  { cx: 189, cy: 215, w: 18,  h: 150, angle: 0 },
+  { cx: 711, cy: 215, w: 18,  h: 150, angle: 0 },
+  { cx: 450, cy: 149, w: 260, h: 18,  angle: 0 },
+  { cx: 189, cy: 410, w: 18,  h: 140, angle: 0 },
+  { cx: 711, cy: 410, w: 18,  h: 140, angle: 0 },
+  { cx: 450, cy: 419, w: 260, h: 18,  angle: 0 },
+  { cx: 280, cy: 239, w: 140, h: 18,  angle: 0 },
+  { cx: 620, cy: 239, w: 140, h: 18,  angle: 0 },
+  { cx: 450, cy: 435, w: 18,  h: 110, angle: 0 },
+  { cx: 300, cy: 210, w: 80,  h: 80,  angle: 0 },
+  { cx: 600, cy: 210, w: 80,  h: 80,  angle: 0 },
+  { cx: 300, cy: 420, w: 80,  h: 80,  angle: 0 },
+  { cx: 600, cy: 420, w: 80,  h: 80,  angle: 0 },
+  // Angled barriers
+  { cx: 450, cy: 270, w: 160, h: 18, angle: Math.PI / 4 },
+  { cx: 270, cy: 270, w: 160, h: 18, angle: -Math.PI / 4 },
+  { cx: 630, cy: 270, w: 160, h: 18, angle: Math.PI / 4 },
+  { cx: 270, cy: 470, w: 160, h: 18, angle: Math.PI / 4 },
+  { cx: 630, cy: 470, w: 160, h: 18, angle: -Math.PI / 4 },
+  { cx: 450, cy: 170, w: 160, h: 18, angle: -Math.PI / 4 },
+  { cx: 180, cy: 470, w: 140, h: 18, angle: Math.PI / 6 },
+  { cx: 720, cy: 470, w: 140, h: 18, angle: -Math.PI / 6 },
+  { cx: 180, cy: 130, w: 140, h: 18, angle: -Math.PI / 6 },
+  { cx: 720, cy: 130, w: 140, h: 18, angle: Math.PI / 6 },
+];
+
+// ---- Progression ----
+function levelConfig(level) {
+  return {
+    zombieCount: Math.min(6 + (level - 1), 12),
+    wallCount:   Math.min(5 + Math.ceil(level / 2) - 1, 8),
+    maxBounces:  Math.max(8 - Math.floor((level - 1) / 2), 4),
+    points:      100 + (level - 1) * 25,
+    coinCount:   4 + Math.min(3, level), // 5, 6, 7, 7...
+    walkerCount: Math.min(3, Math.max(0, level - 2)), // 0, 0, 1, 2, 3, 3...
+    purpleCount: Math.min(3, Math.max(0, level - 15)), // 0 until Level 15, then 1, 2, 3...
+  };
+}
+
+const UPGRADES = [
+  { id: 'laser',     name: 'Laser Guider',     max: 1, base: 60,  desc: 'Shows a laser preview of your first bounce.' },
+  { id: 'bounce',    name: '+2 Bullet Bounce', max: 3, base: 40, step: 25, desc: '+2 bounces per shot. Stacks up to 3 times.' },
+  { id: 'health',    name: '+Health',          max: 3, base: 50, step: 25, desc: '+1 max life, and heal 1 life right now.' },
+  { id: 'twin',      name: 'Twin Shot',        max: 1, base: 90,  desc: 'Fire a second bullet at the same time.' },
+  { id: 'shield',    name: 'Shield',           max: 1, base: 70,  desc: 'Refills each level: absorbs one self-hit for free.' },
+  { id: 'magnet',    name: 'Coin Magnet',      max: 1, base: 55,  desc: 'Bigger coins, and each coin is worth double.' },
+  { id: 'big',       name: 'Big Bullet',       max: 1, base: 50,  desc: 'Thicker bullet — easier zombie and coin hits.' },
+  { id: 'fast',      name: 'Fast Bullet',      max: 1, base: 35,  desc: 'Bullet flies 40% faster.' },
+  // Unique upgrades
+  { id: 'shockwave', name: 'Shockwave Rounds', max: 1, base: 80,  desc: 'Killing a zombie also destroys zombies within 70px of it.' },
+  { id: 'phase',     name: 'Wall Phase',       max: 1, base: 100, desc: 'Your bullet phases through its first wall hit instead of bouncing.' },
+  { id: 'secondwind', name: 'Second Wind',     max: 1, base: 120, desc: 'Once per run: instead of dying, you get back up with 2 lives.' },
+  { id: 'goldrush',  name: 'Gold Rush',        max: 1, base: 60,  desc: '+2 coins per level, and every coin is worth +5 more.' },
+  { id: 'slowtime',  name: 'Slow Time',        max: 1, base: 65,  desc: 'Walker zombies shuffle at half speed.' },
+  { id: 'repel',     name: 'Zombie Repel',     max: 1, base: 75,  desc: 'Walker zombies stop 140px away and will not reach you.' },
+];
+const DEFAULT_UPGRADES = Object.fromEntries(UPGRADES.map(u => [u.id, 0]));
+function upgradeCost(u, currentLevel) { return u.base + (u.step || 0) * currentLevel; }
+function maxLives() { return 3 + upgrades.health; }
+function coinValue() { return (upgrades.magnet ? 20 : 10) + (upgrades.goldrush ? 5 : 0); }
+
+// ---- Cosmetics ----
+const COSMETIC_CATEGORIES = [
+  { id: 'gun', title: 'Guns', items: [
+    { id: 'gun_classic',  name: 'Classic Pistol', price: 0,   desc: 'The standard issue pistol.' },
+    { id: 'gun_camo',     name: 'Camo Pistol',    price: 200, desc: 'Camouflage-patterned barrel.' },
+    { id: 'gun_revolver', name: 'Big Revolver',   price: 220, desc: 'Short, wide cylinder look.' },
+    { id: 'gun_sniper',   name: 'Long Sniper',    price: 300, desc: 'Extra-long thin barrel with a scope.' },
+    { id: 'gun_gold',     name: 'Golden Pistol',  price: 350, desc: 'Gold-plated, engraved barrel. Pure flex.' },
+    { id: 'gun_plasma',   name: 'Plasma Cannon',  price: 400, desc: 'Chunky glowing purple cannon.' },
+  ]},
+  { id: 'bullet', title: 'Bullets', items: [
+    { id: 'bullet_classic', name: 'Classic Round', price: 0,   desc: 'Plain yellow round.' },
+    { id: 'bullet_neon',    name: 'Neon Green',    price: 150, desc: 'Glowing green tracer.' },
+    { id: 'bullet_ring',    name: 'Ring Bullet',   price: 180, desc: 'Hollow ring rounds.' },
+    { id: 'bullet_pink',    name: 'Pink Star',     price: 220, desc: 'Pink star-shaped rounds.' },
+    { id: 'bullet_diamond', name: 'Diamond Blue',  price: 220, desc: 'Blue diamond rounds.' },
+  ]},
+  { id: 'background', title: 'Backgrounds', items: [
+    { id: 'bg_grass',     name: 'Grass Field',  price: 0,   desc: 'The classic field.' },
+    { id: 'bg_night',     name: 'Night',        price: 200, desc: 'Dark blue night ground.' },
+    { id: 'bg_desert',    name: 'Desert',       price: 220, desc: 'Sandy dunes.' },
+    { id: 'bg_bloodmoon', name: 'Blood Moon',   price: 280, desc: 'Red-tinged battlefield.' },
+    { id: 'bg_neon',      name: 'Neon City',    price: 300, desc: 'Dark purple with neon grid glow.' },
+  ]},
+  { id: 'zombie', title: 'Zombie Skins', items: [
+    { id: 'zombie_classic',  name: 'Classic Green', price: 0,   desc: 'Good old green zombies.' },
+    { id: 'zombie_crimson',  name: 'Crimson',       price: 200, desc: 'Red-skinned zombies.' },
+    { id: 'zombie_toxic',    name: 'Toxic',         price: 250, desc: 'Lime-yellow, glowing toxic zombies.' },
+    { id: 'zombie_skeleton', name: 'Skeleton',      price: 280, desc: 'Bare-bone white zombies.' },
+    { id: 'zombie_robot',    name: 'Robot Zombie',  price: 320, desc: 'Gray metal zombies with red eyes.' },
+  ]},
+  { id: 'outfit', title: 'Player Outfits', items: [
+    { id: 'outfit_classic', name: 'Classic Blue', price: 0,   desc: 'Blue shirt, dark pants.' },
+    { id: 'outfit_hazmat',  name: 'Hazmat',       price: 200, desc: 'Bright yellow suit.' },
+    { id: 'outfit_medic',   name: 'Medic',        price: 220, desc: 'White coat with a red cross.' },
+    { id: 'outfit_stealth', name: 'Stealth',      price: 250, desc: 'All-black tactical look.' },
+  ]},
+];
+const DEFAULT_EQUIPPED = { gun: 'gun_classic', bullet: 'bullet_classic', background: 'bg_grass', zombie: 'zombie_classic', outfit: 'outfit_classic' };
+const FREE_COSMETICS = COSMETIC_CATEGORIES.flatMap(c => c.items.filter(i => i.price === 0).map(i => i.id));
+function findCosmetic(id) {
+  for (const cat of COSMETIC_CATEGORIES) {
+    const item = cat.items.find(i => i.id === id);
+    if (item) return item;
+  }
+  return null;
+}
+
+function loadProgress() {
+  try {
+    const data = JSON.parse(localStorage.getItem('zombieRicochetProgress') || '{}');
+    return {
+      bestLevel: data.bestLevel || 1,
+      bestScore: data.bestScore || 0,
+      coinBalance: data.coinBalance || 0,
+      upgrades: { ...DEFAULT_UPGRADES, ...(data.upgrades || {}) },
+      ownedCosmetics: data.ownedCosmetics?.length ? data.ownedCosmetics : [...FREE_COSMETICS],
+      equippedCosmetics: { ...DEFAULT_EQUIPPED, ...(data.equippedCosmetics || {}) },
+    };
+  } catch { return { bestLevel: 1, bestScore: 0, coinBalance: 0, upgrades: { ...DEFAULT_UPGRADES }, ownedCosmetics: [...FREE_COSMETICS], equippedCosmetics: { ...DEFAULT_EQUIPPED } }; }
+}
+function saveProgress() {
+  try {
+    localStorage.setItem('zombieRicochetProgress', JSON.stringify({
+      bestLevel, bestScore, coinBalance, upgrades, ownedCosmetics, equippedCosmetics,
+    }));
+  } catch { /* storage unavailable — game still works */ }
+}
+const loaded = loadProgress();
+let bestLevel = loaded.bestLevel, bestScore = loaded.bestScore;
+let coinBalance = loaded.coinBalance, upgrades = loaded.upgrades;
+let ownedCosmetics = loaded.ownedCosmetics, equippedCosmetics = loaded.equippedCosmetics;
+function zombieSkin() {
+  switch (equippedCosmetics.zombie) {
+    case 'zombie_crimson':  return { skin: '#c62828', shirt: '#263238', pants: '#6a1b1a', eye: '#ffeb3b' };
+    case 'zombie_toxic':    return { skin: '#cddc39', shirt: '#33691e', pants: '#212121', eye: '#111111' };
+    case 'zombie_skeleton': return { skin: '#eceff1', shirt: '#90a4ae', pants: '#eceff1', eye: '#111111' };
+    case 'zombie_robot':    return { skin: '#90a4ae', shirt: '#455a64', pants: '#37474f', eye: '#ff1744' };
+    default:                return { skin: '#7cb342', shirt: '#5d4037', pants: '#37474f', eye: '#1b5e20' };
+  }
+}
+function outfitColors() {
+  switch (equippedCosmetics.outfit) {
+    case 'outfit_hazmat':  return { shirt: '#fdd835', pants: '#f9a825' };
+    case 'outfit_medic':   return { shirt: '#f5f5f5', pants: '#78909c' };
+    case 'outfit_stealth': return { shirt: '#212121', pants: '#000000' };
+    default:               return { shirt: '#1976d2', pants: '#263238' };
+  }
+}
+
+let walls = [];
+
+// ---- Rotated-rectangle geometry ----
+function toLocal(wall, px, py) {
+  const dx = px - wall.cx, dy = py - wall.cy;
+  const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+  return { x: c * dx + s * dy, y: -s * dx + c * dy };
+}
+function toWorld(wall, lx, ly) {
+  const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+  return { x: wall.cx + c * lx - s * ly, y: wall.cy + s * lx + c * ly };
+}
+function circleHitsRotatedRect(cx, cy, r, wall) {
+  const local = toLocal(wall, cx, cy);
+  const nx = Math.max(-wall.w / 2, Math.min(local.x, wall.w / 2));
+  const ny = Math.max(-wall.h / 2, Math.min(local.y, wall.h / 2));
+  const dx = local.x - nx, dy = local.y - ny;
+  return dx * dx + dy * dy < r * r;
+}
+function pointToRotatedRectDistance(wall, px, py) {
+  const local = toLocal(wall, px, py);
+  const dx = Math.max(-wall.w / 2, Math.min(local.x, wall.w / 2)) - local.x;
+  const dy = Math.max(-wall.h / 2, Math.min(local.y, wall.h / 2)) - local.y;
+  return Math.hypot(dx, dy);
+}
+function wallAABB(wall) {
+  const c = Math.abs(Math.cos(wall.angle)), s = Math.abs(Math.sin(wall.angle));
+  const hx = (wall.w / 2) * c + (wall.h / 2) * s;
+  const hy = (wall.w / 2) * s + (wall.h / 2) * c;
+  return { x: wall.cx - hx, y: wall.cy - hy, w: 2 * hx, h: 2 * hy };
+}
+function aabbsClash(a, b, pad) {
+  return a.x - pad < b.x + b.w && a.x + a.w + pad > b.x &&
+         a.y - pad < b.y + b.h && a.y + a.h + pad > b.y;
+}
+
+// Push a bullet out of a rotated wall and reflect its velocity.
+// Returns true if a bounce happened.
+function bounceBulletOffWall(b, wall) {
+  const local = toLocal(wall, b.x, b.y);
+  const nx = Math.max(-wall.w / 2, Math.min(local.x, wall.w / 2));
+  const ny = Math.max(-wall.h / 2, Math.min(local.y, wall.h / 2));
+  let dx = local.x - nx, dy = local.y - ny;
+  if (dx * dx + dy * dy >= b.r * b.r) return false;
+  let pushX;
+  if (dx === 0 && dy === 0) { // bullet centre inside the wall
+    pushX = (wall.w / 2 - Math.abs(local.x)) < (wall.h / 2 - Math.abs(local.y));
+    dx = pushX ? (local.x >= 0 ? 1 : -1) : 0;
+    dy = pushX ? 0 : (local.y >= 0 ? 1 : -1);
+  } else {
+    pushX = Math.abs(dx) >= Math.abs(dy);
+  }
+  if (pushX) local.x = nx + (dx >= 0 ? 1 : -1) * b.r;
+  else local.y = ny + (dy >= 0 ? 1 : -1) * b.r;
+  const out = toWorld(wall, local.x, local.y);
+  const c = Math.cos(wall.angle), s = Math.sin(wall.angle);
+  let vlx = c * b.vx + s * b.vy;
+  let vly = -s * b.vx + c * b.vy;
+  if (pushX) vlx *= -1; else vly *= -1;
+  b.vx = c * vlx - s * vly;
+  b.vy = s * vlx + c * vly;
+  b.x = out.x; b.y = out.y;
+  return true;
+}
+
+function generateWalls(zombieSpots, count) {
+  const safe = WALL_SLOTS.filter(w =>
+    pointToRotatedRectDistance(w, PLAYER_POS.x, PLAYER_POS.y) > 40 &&
+    zombieSpots.every(([zx, zy]) => pointToRotatedRectDistance(w, zx, zy) > 40)
+  );
+  for (let i = safe.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [safe[i], safe[j]] = [safe[j], safe[i]];
+  }
+  const picked = [];
+  for (const w of safe) {
+    if (picked.length >= count) break;
+    if (picked.some(p => aabbsClash(wallAABB(p), wallAABB(w), 30))) continue;
+    picked.push({ ...w });
+  }
+  return picked;
+}
+
+function pickZombieSpots(count) {
+  const pool = [...ZOMBIE_SPOTS];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, Math.min(count, pool.length));
+}
+
+function spawnWalker() {
+  for (let tries = 0; tries < 50; tries++) {
+    const x = 60 + Math.random() * (W - 120);
+    const y = 55;
+    if (!walls.some(w => circleHitsRotatedRect(x, y, 16, w))) {
+      return { x, y, r: 16, moving: true, purple: false, hp: 1, hitFlash: 0, phase: Math.random() * Math.PI * 2, speed: 0.38 + Math.random() * 0.15 };
+    }
+  }
+  return { x: W/2, y: 55, r: 16, moving: true, purple: false, hp: 1, hitFlash: 0, phase: 0, speed: 0.4 };
+}
+
+function spawnPurple() {
+  // Purple zombies walk through barriers, so they need no wall clearance.
+  return {
+    x: 60 + Math.random() * (W - 120), y: 55, r: 16,
+    moving: true, purple: true, hp: 3, hitFlash: 0,
+    phase: Math.random() * Math.PI * 2, speed: 0.22 + Math.random() * 0.08, // slower than walkers
+  };
+}
+
+function generateCoins(zombieSpots) {
+  const coins = [];
+  const target = levelConfig(level).coinCount + (upgrades.goldrush ? 2 : 0);
+  for (let tries = 0; tries < 300 && coins.length < target; tries++) {
+    const x = 35 + Math.random() * (W - 70);
+    const y = 35 + Math.random() * (H - 70);
+    if (Math.hypot(x - PLAYER_POS.x, y - PLAYER_POS.y) < 70) continue;
+    if (zombieSpots.some(([zx, zy]) => Math.hypot(x - zx, y - zy) < 55)) continue;
+    if (zombieSpots.some(([zx, zy]) => Math.hypot(x - zx, y - zy) < 55)) continue;
+    if (walls.some(w => pointToRotatedRectDistance(w, x, y) < 25)) continue;
+    if (coins.some(c => Math.hypot(x - c.x, y - c.y) < 70)) continue;
+    coins.push({ x, y, r: upgrades.magnet ? 17 : 11, pulse: Math.random() * Math.PI * 2 });
+  }
+  return coins;
+}
+
+// ---- Floor texture (generated once, tiled) ----
+const BG_PALETTES = {
+  bg_grass:     { base: '#223a22', dark: '#1d301d', light: '#284228', blade: 'rgba(120,170,90,0.35)' },
+  bg_night:     { base: '#16233a', dark: '#111c30', light: '#1e3354', blade: 'rgba(120,150,220,0.35)' },
+  bg_desert:    { base: '#c2a05a', dark: '#b08d4a', light: '#d1b26b', blade: 'rgba(255,240,190,0.35)' },
+  bg_neon:      { base: '#241533', dark: '#1c0f2e', light: '#2f1c4a', blade: 'rgba(255,105,180,0.4)' },
+  bg_bloodmoon: { base: '#4a2222', dark: '#3d1c1c', light: '#572a2a', blade: 'rgba(255,120,120,0.3)' },
+};
+function makeFloorPattern(themeId) {
+  const p = BG_PALETTES[themeId] || BG_PALETTES.bg_grass;
+  const tile = document.createElement('canvas');
+  const S = 160; tile.width = tile.height = S;
+  const t = tile.getContext('2d');
+  const cell = S / 4; // 4x4 checker of 40px tiles
+  // Base checker
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) {
+    const dark = (cx + cy) % 2 === 0;
+    t.fillStyle = dark ? p.dark : p.light;
+    t.fillRect(cx * cell, cy * cell, cell, cell);
+  }
+  // Soft top-down light: brighter toward upper-left of each tile, for a lit look
+  const light = t.createRadialGradient(S * 0.3, S * 0.25, 10, S * 0.5, S * 0.5, S * 0.8);
+  light.addColorStop(0, 'rgba(255,255,255,0.06)');
+  light.addColorStop(1, 'rgba(0,0,0,0.10)');
+  t.fillStyle = light; t.fillRect(0, 0, S, S);
+  // Fine grain speckle
+  for (let i = 0; i < 260; i++) {
+    t.fillStyle = Math.random() < 0.55 ? 'rgba(0,0,0,0.13)' : 'rgba(255,255,255,0.05)';
+    const s = 1 + Math.random() * 1.6;
+    t.fillRect(Math.random() * S, Math.random() * S, s, s);
+  }
+  // Scattered grass / ground blades
+  t.lineWidth = 1;
+  for (let i = 0; i < 60; i++) {
+    const x = Math.random() * S, y = Math.random() * S;
+    t.strokeStyle = p.blade;
+    t.beginPath(); t.moveTo(x, y); t.lineTo(x + (Math.random() - 0.5) * 3, y - 3 - Math.random() * 3); t.stroke();
+  }
+  // Pebbles and darker patches for depth
+  for (let i = 0; i < 7; i++) {
+    t.fillStyle = 'rgba(0,0,0,0.12)';
+    t.beginPath();
+    t.ellipse(Math.random() * S, Math.random() * S, 2 + Math.random() * 4, 1 + Math.random() * 2, Math.random() * Math.PI, 0, Math.PI * 2);
+    t.fill();
+  }
+  // Subtle grout / tile seams
+  t.strokeStyle = 'rgba(0,0,0,0.28)'; t.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    t.beginPath(); t.moveTo(i * cell, 0); t.lineTo(i * cell, S); t.stroke();
+    t.beginPath(); t.moveTo(0, i * cell); t.lineTo(S, i * cell); t.stroke();
+  }
+  t.strokeStyle = 'rgba(0,0,0,0.4)'; t.strokeRect(0, 0, S, S);
+  return ctx.createPattern(tile, 'repeat');
+}
+let floorPattern = makeFloorPattern(equippedCosmetics.background);
+let currentBg = BG_PALETTES[equippedCosmetics.background] || BG_PALETTES.bg_grass;
+function refreshFloorPattern() {
+  floorPattern = makeFloorPattern(equippedCosmetics.background);
+  currentBg = BG_PALETTES[equippedCosmetics.background] || BG_PALETTES.bg_grass;
+}
+
+// Fixed vignette + top light overlay, drawn last so everything gets framed
+const vignette = (() => {
+  const v = document.createElement('canvas'); v.width = W; v.height = H;
+  const g = v.getContext('2d');
+  const grad = g.createRadialGradient(W / 2, H / 2, H * 0.42, W / 2, H / 2, W * 0.72);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.42)');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  const top = g.createLinearGradient(0, 0, 0, 110);
+  top.addColorStop(0, 'rgba(255,255,255,0.07)');
+  top.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = top; g.fillRect(0, 0, W, 110);
+  return v;
+})();
+
+// ---- Color helpers ----
+function shadeColor(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.max(0, Math.min(255, (n >> 16) + amt));
+  const g = Math.max(0, Math.min(255, ((n >> 8) & 0xff) + amt));
+  const b = Math.max(0, Math.min(255, (n & 0xff) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+function roundRectPath(x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+// Deterministic per-brick variation (stable between frames, no flicker)
+function brickNoise(seedA, seedB, row, col) {
+  const v = Math.sin(seedA * 12.9898 + seedB * 78.233 + row * 37.71 + col * 17.13) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+// ---- Particle FX (muzzle flash, sparks, kill puffs, rings) ----
+let fx = [];
+function spawnFx(x, y, kind, color, n = 6, speed = 2) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const s = speed * (0.4 + Math.random() * 0.8);
+    fx.push({
+      x, y, kind, color,
+      vx: Math.cos(a) * s, vy: Math.sin(a) * s - (kind === 'puff' ? 0.4 : 0),
+      life: 0, max: kind === 'puff' ? 26 : 18,
+      size: kind === 'puff' ? 3 + Math.random() * 3 : 1.5 + Math.random() * 1.5,
+    });
+  }
+}
+function spawnRing(x, y, color, r0 = 8, growth = 2.2) {
+  fx.push({ x, y, kind: 'ring', color, vx: 0, vy: 0, life: 0, max: 24, size: r0, growth });
+}
+function spawnFlash(x, y, color = 'rgba(255,235,120,0.95)') {
+  fx.push({ x, y, kind: 'flash', color, vx: 0, vy: 0, life: 0, max: 6, size: 11 });
+}
+function updateFx() {
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i];
+    f.life++;
+    f.x += f.vx; f.y += f.vy;
+    if (f.kind === 'spark') f.vy += 0.08;
+    if (f.life >= f.max) fx.splice(i, 1);
+  }
+  if (fx.length > 220) fx.splice(0, fx.length - 220);
+}
+function drawFx() {
+  for (const f of fx) {
+    const t = 1 - f.life / f.max;
+    if (f.kind === 'ring') {
+      ctx.save();
+      ctx.globalAlpha = t * 0.9;
+      ctx.strokeStyle = f.color;
+      ctx.lineWidth = 2 + t * 2.5;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.size + (1 - t) * (f.growth || 2.2) * f.max, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    } else if (f.kind === 'flash') {
+      const r = f.size * (1 + f.life / f.max);
+      ctx.save();
+      ctx.globalAlpha = t;
+      ctx.fillStyle = f.color;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const rr = i % 2 ? r * 0.4 : r;
+        const a = (i / 8) * Math.PI * 2;
+        i ? ctx.lineTo(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr)
+          : ctx.moveTo(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else if (f.kind === 'puff') {
+      ctx.save();
+      ctx.globalAlpha = t * 0.5;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.size * (1 + (1 - t) * 1.6), 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = t;
+      ctx.fillStyle = f.color;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+}
+let shakeT = 0, shakeMag = 0;
+function addShake(mag = 6) { shakeT = 14; shakeMag = Math.max(shakeMag, mag); }
+
+let decor = [];
+function generateDecor() {
+  decor = [];
+  for (let i = 0; i < 100; i++) {
+    decor.push({
+      x: 15 + Math.random() * (W - 30),
+      y: 15 + Math.random() * (H - 30),
+      type: ['stone', 'tuft', 'crack'][Math.floor(Math.random() * 3)],
+      s: 3 + Math.random() * 5,
+      a: Math.random() * Math.PI
+    });
+  }
+}
+
+let player, zombies, bullets, coinsOnField, lives, score, running, gameOver, won, mouse;
+let level = 1, levelZombieTotal = 6, totalKilled = 0, shotsFired = 0, shields = 0;
+let hasStarted = false, initialWorld = null, restartArmed = false, restartArmTimer = null;
+let secondWindUsed = false;
+
+function startRun(useInitialWorld = false) {
+  level = 1; score = 0; lives = maxLives(); totalKilled = 0; shotsFired = 0;
+  secondWindUsed = false;
+  startLevel(1, useInitialWorld && initialWorld ? initialWorld : null);
+}
+
+function disarmRestart() {
+  restartArmed = false;
+  if (restartArmTimer) { clearTimeout(restartArmTimer); restartArmTimer = null; }
+  const btn = document.getElementById('restartBtn');
+  btn.textContent = 'Restart';
+  btn.classList.remove('armed');
+}
+
+function requestRestart() {
+  if (!hasStarted) return;
+  if (!restartArmed) {
+    restartArmed = true;
+    const btn = document.getElementById('restartBtn');
+    btn.textContent = 'Sure? Click again to restart';
+    btn.classList.add('armed');
+    restartArmTimer = setTimeout(disarmRestart, 3000);
+  } else {
+    disarmRestart();
+    startRun(false); // fresh random Level 1 world
+  }
+}
+
+function updateButtons() {
+  const startBtn = document.getElementById('startBtn');
+  startBtn.disabled = running || won; // only at the beginning or after death
+  startBtn.textContent = gameOver ? 'Start Again' : 'Start Game';
+  document.getElementById('restartBtn').disabled = !hasStarted;
+  document.getElementById('nextBtn').disabled = !won;
+}
+
+function startLevel(n, initialSnapshot = null) {
+  level = n; // set first: generateCoins() sizes the coin count from `level`
+  const cfg = levelConfig(n);
+  let spots;
+  if (initialSnapshot) {
+    // Replay the exact world shown when the page first loaded
+    spots = initialSnapshot.spots.map(s => [...s]);
+    walls = initialSnapshot.walls.map(w => ({ ...w }));
+    coinsOnField = initialSnapshot.coins.map(c => ({ ...c }));
+    decor = initialSnapshot.decor.map(d => ({ ...d }));
+  } else {
+    spots = pickZombieSpots(cfg.zombieCount);
+    walls = generateWalls(spots, cfg.wallCount);
+    coinsOnField = generateCoins(spots);
+    generateDecor();
+  }
+  hasStarted = true;
+  disarmRestart();
+  levelZombieTotal = cfg.zombieCount + cfg.walkerCount + cfg.purpleCount;
+  player = { x: PLAYER_POS.x, y: PLAYER_POS.y, r: 14, invuln: 0 };
+  zombies = spots.map(([x, y]) => ({ x, y, r: 16, moving: false, purple: false, hp: 1, hitFlash: 0, phase: 0, speed: 0 }));
+  for (let i = 0; i < cfg.walkerCount; i++) zombies.push(spawnWalker());
+  for (let i = 0; i < cfg.purpleCount; i++) zombies.push(spawnPurple());
+  bullets = [];
+  shields = upgrades.shield ? 1 : 0;
+  running = true; gameOver = false; won = false;
+  document.getElementById('shop').style.display = 'none';
+  document.getElementById('message').textContent =
+    `Level ${n}: ${cfg.zombieCount} zombies${cfg.walkerCount ? ` + ${cfg.walkerCount} walker(s)` : ''}${cfg.purpleCount ? ` + ${cfg.purpleCount} purple zombie(s)` : ''}, ${walls.length} walls, ${levelConfig(n).maxBounces + 2 * upgrades.bounce} bounces max. Good luck!`;
+  updateHud();
+}
+
+function nextLevel() {
+  if (!won) return;
+  lives = Math.min(maxLives(), lives + 1); // small heal between levels
+  startLevel(level + 1);
+}
+
+function setText(id, v) {
+  const el = document.getElementById(id);
+  const s = String(v);
+  if (el.textContent !== s) el.textContent = s;
+}
+function updateHud() {
+  const killedThisLevel = Math.max(0, levelZombieTotal - zombies.length);
+  const pct = levelZombieTotal ? (killedThisLevel / levelZombieTotal) * 100 : 0;
+  const bar = document.getElementById('progressBar');
+  const w = pct.toFixed(1) + '%';
+  if (bar.style.width !== w) bar.style.width = w;
+  setText('coinsDisplay', coinBalance);
+  setText('cosmeticCoinsDisplay', coinBalance);
+  setText('hudLevel', level);
+  setText('hudLives', lives + (shields ? ` +${shields}` : ''));
+  setText('hudZombies', `${zombies.length}/${levelZombieTotal}`);
+  setText('hudCoins', coinBalance);
+  setText('hudScore', score);
+  setText('hudBounces', bullets.length ? Math.max(0, bullets[0].maxBounces - bullets[0].bounces) : '—');
+  setText('hudBest', `L${bestLevel}`);
+  updateButtons();
+}
+
+function shoot() {
+  const limit = upgrades.twin ? 2 : 1;
+  if (!running || gameOver || won || bullets.length >= limit) return;
+  const dx = mouse.x - player.x, dy = mouse.y - player.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const mx = player.x + (dx/len) * (player.r + 10);
+  const my = player.y + (dy/len) * (player.r + 10);
+  bullets.push({
+    x: mx, y: my,
+    vx: (dx/len) * (upgrades.fast ? 11.2 : 8),
+    vy: (dy/len) * (upgrades.fast ? 11.2 : 8),
+    r: upgrades.big ? 8 : 5,
+    bounces: 0, maxBounces: levelConfig(level).maxBounces + 2 * upgrades.bounce,
+    age: 0, trail: [], phaseUsed: false, phasedWall: null
+  });
+  // Muzzle flash at the gun tip (hand at 16px + barrel), not inside the barrel
+  spawnFlash(player.x + (dx/len) * (player.r + 22), player.y + (dy/len) * (player.r + 22));
+  shotsFired++;
+}
+
+function updateBullet(b) {
+  b.age++;
+  b.trail.push({ x: b.x, y: b.y });
+  if (b.trail.length > 10) b.trail.shift();
+  b.x += b.vx;
+  b.y += b.vy;
+
+  // Bounce off canvas edges
+  if (b.x - b.r < 0) { b.x = b.r; b.vx *= -1; b.bounces++; spawnFx(b.x, b.y, 'spark', 'rgba(255,235,59,0.9)', 4, 2.5); }
+  if (b.x + b.r > W) { b.x = W - b.r; b.vx *= -1; b.bounces++; spawnFx(b.x, b.y, 'spark', 'rgba(255,235,59,0.9)', 4, 2.5); }
+  if (b.y - b.r < 0) { b.y = b.r; b.vy *= -1; b.bounces++; spawnFx(b.x, b.y, 'spark', 'rgba(255,235,59,0.9)', 4, 2.5); }
+  if (b.y + b.r > H) { b.y = H - b.r; b.vy *= -1; b.bounces++; spawnFx(b.x, b.y, 'spark', 'rgba(255,235,59,0.9)', 4, 2.5); }
+
+  // Bounce off walls (axis-aligned or angled) — Wall Phase skips the first wall
+  for (const wall of walls) {
+    if (b.phasedWall === wall) {
+      if (!circleHitsRotatedRect(b.x, b.y, b.r, wall)) b.phasedWall = null;
+      continue;
+    }
+    if (upgrades.phase && !b.phaseUsed && circleHitsRotatedRect(b.x, b.y, b.r, wall)) {
+      b.phaseUsed = true; b.phasedWall = wall;
+      continue;
+    }
+    if (bounceBulletOffWall(b, wall)) { b.bounces++; spawnFx(b.x, b.y, 'spark', 'rgba(205,200,190,0.85)', 5, 2.5); }
+  }
+
+  // Hit zombies — bullet keeps going, so one shot can chain kills via bounces.
+  // Purple zombies have 3 HP: non-lethal hits only damage (and flash) them.
+  for (let i = zombies.length - 1; i >= 0; i--) {
+    const z = zombies[i];
+    if (Math.hypot(b.x - z.x, b.y - z.y) < b.r + z.r) {
+      if (z.hp > 1) {
+        z.hp--; z.hitFlash = 8;
+        spawnFx(b.x, b.y, 'spark', 'rgba(206,147,216,0.9)', 5, 2);
+        document.getElementById('message').textContent = `Purple zombie hit! ${z.hp} hit(s) left.`;
+        continue;
+      }
+      let killed = 1;
+      const zCol = z.purple ? '#ce93d8' : zombieSkin().skin;
+      if (upgrades.shockwave) {
+        for (let j = zombies.length - 1; j >= 0; j--) {
+          if (j !== i && Math.hypot(zombies[j].x - z.x, zombies[j].y - z.y) < 70) {
+            if (zombies[j].hp > 1) { zombies[j].hp--; zombies[j].hitFlash = 8; }
+            else {
+              spawnFx(zombies[j].x, zombies[j].y - 6, 'puff', zombies[j].purple ? '#ce93d8' : zombieSkin().skin, 6, 1.5);
+              zombies.splice(j, 1); killed++; if (j < i) i--;
+            }
+          }
+        }
+      }
+      spawnFx(z.x, z.y - 6, 'puff', zCol, 7, 1.5);
+      spawnRing(z.x, z.y - 6, z.purple ? 'rgba(206,147,216,0.9)' : 'rgba(158,222,130,0.8)', 10, 1.6);
+      zombies.splice(i, 1);
+      totalKilled += killed;
+      score += levelConfig(level).points * killed;
+      document.getElementById('message').textContent =
+        killed > 1 ? `Shockwave! ${killed} zombies down! ${zombies.length} left.`
+                   : `Zombie hit! ${zombies.length} left on this level.`;
+    }
+  }
+
+  // Collect coins — bullet keeps going
+  for (let i = coinsOnField.length - 1; i >= 0; i--) {
+    const c = coinsOnField[i];
+    if (Math.hypot(b.x - c.x, b.y - c.y) < b.r + c.r) {
+      coinsOnField.splice(i, 1);
+      coinBalance += coinValue();
+      score += 25;
+      spawnFx(c.x, c.y, 'spark', 'rgba(255,213,79,0.95)', 8, 2.5);
+      document.getElementById('message').textContent = `Coin collected! +${coinValue()} coins.`;
+    }
+  }
+
+  // Hit player (only after the bullet has had time to leave the gun)
+  if (b.age > 12 && player.invuln === 0 &&
+      Math.hypot(b.x - player.x, b.y - player.y) < b.r + player.r) {
+    if (shields > 0) {
+      shields--;
+      player.invuln = 90;
+      spawnRing(player.x, player.y - 4, 'rgba(79,195,247,0.9)', 10, 2);
+      document.getElementById('message').textContent = 'Shield absorbed your bouncing bullet!';
+      return false;
+    }
+    loseLife('Your own bullet bounced back and hit you!');
+    return false;
+  }
+
+  return !(b.bounces >= b.maxBounces || b.age > 400);
+}
+
+function updateWalkers() {
+  for (const z of zombies) {
+    if (!z.moving) continue;
+    if (z.hitFlash > 0) z.hitFlash--;
+    const dx = player.x - z.x, dy = player.y - z.y;
+    const dist = Math.hypot(dx, dy) || 1;
+    if (upgrades.repel && dist < 140) continue; // held at bay
+    z.phase += z.speed * 0.35; // leg swing synced to distance travelled
+    const step = z.speed * (upgrades.slowtime ? 0.5 : 1);
+    const nx = z.x + (dx / dist) * step;
+    const ny = z.y + (dy / dist) * step;
+    if (z.purple) { // purple zombies walk straight through barriers
+      z.x = nx; z.y = ny;
+    } else {
+      if (!walls.some(w => circleHitsRotatedRect(nx, z.y, z.r, w))) z.x = nx;
+      if (!walls.some(w => circleHitsRotatedRect(z.x, ny, z.r, w))) z.y = ny;
+    }
+    z.x = Math.max(z.r, Math.min(W - z.r, z.x));
+    z.y = Math.max(z.r, Math.min(H - z.r, z.y));
+    if (player.invuln === 0 && Math.hypot(player.x - z.x, player.y - z.y) < player.r + z.r) {
+      if (z.purple) {
+        if (shields > 0) {
+          shields--; // shield takes the first hit: 2 damage becomes 1
+          loseLife('Shield took the first hit — purple zombie still dealt 1 damage!', 1);
+        } else {
+          loseLife('Purple zombie hit you for 2 damage!', 2);
+        }
+        const fresh = spawnPurple();
+        Object.assign(z, fresh);
+      } else {
+        loseLife('A walker zombie reached you!');
+        const fresh = spawnWalker();
+        z.x = fresh.x; z.y = fresh.y; z.phase = 0;
+      }
+    }
+  }
+}
+
+function loseLife(msg, amount = 1) {
+  if (lives - amount <= 0 && upgrades.secondwind && !secondWindUsed) {
+    secondWindUsed = true;
+    lives = 2; player.invuln = 150;
+    spawnRing(player.x, player.y - 4, 'rgba(174,213,129,0.9)', 10, 2.4);
+    document.getElementById('message').textContent = 'Second Wind! You get back up with 2 lives.';
+    updateHud();
+    return;
+  }
+  lives = Math.max(0, lives - amount);
+  player.invuln = 90;
+  spawnRing(player.x, player.y - 4, 'rgba(239,83,83,0.9)', 10, 2);
+  addShake(amount >= 2 ? 9 : 6);
+  document.getElementById('message').textContent = msg;
+  updateHud();
+  if (lives <= 0) {
+    running = false; gameOver = true;
+    bestLevel = Math.max(bestLevel, level);
+    bestScore = Math.max(bestScore, score);
+    saveProgress();
+    document.getElementById('message').textContent = `Game over on Level ${level}! Score: ${score}.`;
+    updateHud();
+  }
+}
+
+// ---- Shop ----
+function renderShop() {
+  const shopEl = document.getElementById('shop');
+  shopEl.style.display = won ? 'block' : 'none';
+  if (!won) return;
+  document.getElementById('coinsDisplay').textContent = coinBalance;
+  const grid = document.getElementById('shopGrid');
+  grid.innerHTML = '';
+  for (const u of UPGRADES) {
+    const lvl = upgrades[u.id];
+    const cost = upgradeCost(u, lvl);
+    const maxed = lvl >= u.max;
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `<h3>${u.name} <small style="color:#aed581">Lv ${lvl}/${u.max}</small></h3><p>${u.desc}</p>`;
+    const btn = document.createElement('button');
+    btn.textContent = maxed ? 'MAXED' : `Buy — ${cost} coins`;
+    btn.disabled = maxed || coinBalance < cost;
+    btn.addEventListener('click', () => buyUpgrade(u.id));
+    card.appendChild(btn);
+    grid.appendChild(card);
+  }
+}
+
+function buyUpgrade(id) {
+  if (!won) return;
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || upgrades[id] >= u.max) return;
+  const cost = upgradeCost(u, upgrades[id]);
+  if (coinBalance < cost) return;
+  coinBalance -= cost;
+  upgrades[id]++;
+  if (id === 'health') lives = Math.min(maxLives(), lives + 1);
+  saveProgress();
+  document.getElementById('message').textContent = `Bought ${u.name}!`;
+  renderShop();
+  updateHud();
+}
+
+function renderCosmetics() {
+  document.getElementById('cosmeticCoinsDisplay').textContent = coinBalance;
+  const grid = document.getElementById('cosmeticsGrid');
+  grid.innerHTML = '';
+  for (const cat of COSMETIC_CATEGORIES) {
+    const section = document.createElement('div');
+    section.className = 'cosmeticCategory';
+    section.innerHTML = `<h2>${cat.title}</h2><div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(230px, 1fr)); gap:10px;"></div>`;
+    const cards = section.querySelector('div');
+    for (const item of cat.items) {
+      const owned = ownedCosmetics.includes(item.id);
+      const equipped = equippedCosmetics[cat.id] === item.id;
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.innerHTML = `<h3>${item.name}</h3><p>${item.desc}</p>`;
+      const btn = document.createElement('button');
+      if (equipped) { btn.textContent = 'EQUIPPED'; btn.disabled = true; }
+      else if (owned) { btn.textContent = 'Equip'; btn.addEventListener('click', () => equipCosmetic(cat.id, item.id)); }
+      else { btn.textContent = `Buy — ${item.price} coins`; btn.disabled = coinBalance < item.price; btn.addEventListener('click', () => buyCosmetic(item.id)); }
+      card.appendChild(btn);
+      cards.appendChild(card);
+    }
+    grid.appendChild(section);
+  }
+}
+
+function buyCosmetic(id) {
+  const item = findCosmetic(id);
+  if (!item || ownedCosmetics.includes(id) || coinBalance < item.price) return;
+  coinBalance -= item.price;
+  ownedCosmetics.push(id);
+  equipCosmetic(null, id);
+}
+
+function equipCosmetic(category, id) {
+  const item = findCosmetic(id);
+  if (!item || !ownedCosmetics.includes(id)) return;
+  for (const cat of COSMETIC_CATEGORIES) {
+    if (cat.items.some(i => i.id === id)) equippedCosmetics[cat.id] = id;
+  }
+  saveProgress();
+  if (id.startsWith('bg_')) refreshFloorPattern();
+  renderCosmetics();
+  updateHud();
+  document.getElementById('message').textContent = `Equipped ${item.name}!`;
+}
+
+function drawDecor() {
+  for (const d of decor) {
+    if (d.type === 'stone') {
+      ctx.save();
+      ctx.translate(d.x, d.y); ctx.rotate(d.a);
+      // shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath(); ctx.ellipse(1, 1.5, d.s, d.s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      // lit stone with radial highlight
+      const grad = ctx.createRadialGradient(-d.s * 0.3, -d.s * 0.3, 0.5, 0, 0, d.s);
+      grad.addColorStop(0, 'rgba(205,205,210,0.75)');
+      grad.addColorStop(1, 'rgba(105,105,112,0.75)');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.ellipse(0, 0, d.s, d.s * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } else if (d.type === 'tuft') {
+      ctx.strokeStyle = currentBg.blade; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(d.x - 4, d.y - 4, d.x - 4, d.y - 7);
+      ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(d.x, d.y - 5, d.x + 1, d.y - 8);
+      ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(d.x + 4, d.y - 4, d.x + 4, d.y - 7);
+      ctx.stroke();
+      ctx.lineCap = 'butt';
+    } else {
+      ctx.strokeStyle = 'rgba(0,0,0,0.28)'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(d.x - d.s, d.y); ctx.lineTo(d.x - d.s * 0.2, d.y - d.s * 0.35);
+      ctx.lineTo(d.x + d.s * 0.3, d.y - d.s * 0.1); ctx.lineTo(d.x + d.s, d.y - d.s * 0.45);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawWall(w) {
+  ctx.save();
+  ctx.translate(w.cx, w.cy);
+  ctx.rotate(w.angle);
+  const hw = w.w / 2, hh = w.h / 2;
+  // Drop shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  roundRectPath(-hw + 6, -hh + 8, w.w, w.h, 3); ctx.fill();
+  // Extruded depth: dark slab peeking out below-right
+  ctx.fillStyle = '#38342c';
+  roundRectPath(-hw + 4, -hh + 5, w.w, w.h, 3); ctx.fill();
+  // Front face: dark mortar bed, lit across the wall's short axis so the
+  // light reads correctly on both horizontal and vertical walls
+  const horiz = w.w >= w.h;
+  const mortar = horiz
+    ? ctx.createLinearGradient(0, -hh, 0, hh)
+    : ctx.createLinearGradient(-hw, 0, hw, 0);
+  mortar.addColorStop(0, '#5a554d');
+  mortar.addColorStop(1, '#3f3b35');
+  ctx.fillStyle = mortar;
+  ctx.fillRect(-hw, -hh, w.w, w.h);
+  // Bricks with per-brick shade variation + top highlight / bottom shade
+  const brickH = 11, brickW = 22;
+  let row = 0;
+  for (let by = -hh; by < hh; by += brickH, row++) {
+    const off = (row % 2) * (brickW / 2);
+    let col = 0;
+    for (let bx = -hw - brickW; bx < hw; bx += brickW, col++) {
+      const x0 = bx + off, x1 = x0 + brickW;
+      const y0 = by, y1 = by + brickH;
+      const cx0 = Math.max(x0, -hw), cx1 = Math.min(x1, hw);
+      const cy0 = Math.max(y0, -hh), cy1 = Math.min(y1, hh);
+      if (cx1 <= cx0 || cy1 <= cy0) continue;
+      const v = (brickNoise(w.cx, w.cy, row, col) - 0.5) * 26;
+      ctx.fillStyle = shadeColor('#8a8276', v);
+      ctx.fillRect(cx0 + 0.5, cy0 + 0.5, cx1 - cx0 - 1, cy1 - cy0 - 1);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      ctx.fillRect(cx0 + 0.5, cy0 + 0.5, cx1 - cx0 - 1, 1.5);
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.fillRect(cx0 + 0.5, cy1 - 2, cx1 - cx0 - 1, 1.5);
+    }
+  }
+  // Bevel strips along the long edges: lit on the upper/left side, shaded
+  // on the lower/right side (same rule as the mortar gradient above)
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  if (horiz) ctx.fillRect(-hw, -hh, w.w, 2); else ctx.fillRect(-hw, -hh, 2, w.h);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  if (horiz) ctx.fillRect(-hw, hh - 2, w.w, 2); else ctx.fillRect(hw - 2, -hh, 2, w.h);
+  // Edge outline
+  ctx.strokeStyle = 'rgba(25,22,18,0.85)'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(-hw, -hh, w.w, w.h);
+  ctx.restore();
+}
+
+function drawGun(x, y, angle) {
+  const specs = {
+    gun_classic:  { len: 13, w: 5, color: '#2b2b2b', light: '#6a6a6a' },
+    gun_gold:     { len: 14, w: 6, color: '#e0a112', light: '#ffd54f' },
+    gun_plasma:   { len: 18, w: 9, color: '#8e24aa', light: '#e1bee7' },
+    gun_sniper:   { len: 23, w: 3, color: '#37474f', light: '#90a4ae' },
+    gun_revolver: { len: 11, w: 8, color: '#546e7a', light: '#b0bec5' },
+    gun_camo:     { len: 13, w: 5, color: '#4e4436', light: '#8a7a58' },
+  };
+  const gunId = equippedCosmetics.gun;
+  const s = specs[gunId] || specs.gun_classic;
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(angle);
+  // Barrel with metallic vertical gradient
+  const grad = ctx.createLinearGradient(0, -s.w / 2, 0, s.w / 2);
+  grad.addColorStop(0, s.light);
+  grad.addColorStop(0.5, s.color);
+  grad.addColorStop(1, shadeColor(s.color, -30));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, -s.w / 2, s.len, s.w);
+  // Muzzle ring
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
+  ctx.fillRect(s.len - 2, -s.w / 2, 2, s.w);
+  // Frame / grip stub
+  ctx.fillStyle = shadeColor(s.color, -40);
+  ctx.fillRect(-3, -s.w / 2, 3, s.w);
+  // Specular line along the top
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(1, -s.w / 2 + 1); ctx.lineTo(s.len - 2, -s.w / 2 + 1); ctx.stroke();
+  if (gunId === 'gun_gold') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(3, 1); ctx.lineTo(s.len - 4, 1); ctx.stroke();
+  }
+  if (gunId === 'gun_plasma') {
+    ctx.save();
+    ctx.shadowColor = '#e040fb'; ctx.shadowBlur = 8;
+    ctx.fillStyle = '#e1bee7';
+    ctx.beginPath(); ctx.arc(s.len, 0, s.w / 2 + 2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  if (gunId === 'gun_sniper') {
+    ctx.fillStyle = '#263238';
+    ctx.fillRect(s.len * 0.4, -6.5, 10, 4);
+    ctx.fillStyle = '#90caf9';
+    ctx.beginPath(); ctx.arc(s.len * 0.4 + 10, -4.5, 2, 0, Math.PI * 2); ctx.fill();
+  }
+  if (gunId === 'gun_revolver') {
+    ctx.fillStyle = '#78909c'; ctx.strokeStyle = '#37474f'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(s.len * 0.35, 0, s.w / 2 + 1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+  if (gunId === 'gun_camo') {
+    ctx.fillStyle = '#558b2f'; ctx.beginPath(); ctx.arc(4, -1, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#6d4c41'; ctx.beginPath(); ctx.arc(9, 1, 2.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+  ctx.lineWidth = 4;
+}
+
+function drawHumanoid(x, y, opts) {
+  const walking = !!opts.walking;
+  const phase = opts.walkPhase || 0;
+  const bob = walking ? -Math.abs(Math.sin(phase)) * 2.5 : 0;
+  const yy = y + bob;
+  const legSwing = walking ? Math.sin(phase) * 8 : 0;
+  const skin = opts.skin, shirt = opts.shirt, pants = opts.pants;
+  const isZ = !!opts.zombie;
+
+  // Soft radial ground shadow
+  const sh = ctx.createRadialGradient(x, y + 27, 2, x, y + 27, 17);
+  sh.addColorStop(0, 'rgba(0,0,0,0.38)');
+  sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh;
+  ctx.beginPath(); ctx.ellipse(x, y + 27, 17, 6, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Purple zombie: eerie glow aura
+  if (opts.purple) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(171,71,188,0.9)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgba(142,36,170,0.22)';
+    ctx.beginPath(); ctx.ellipse(x, yy - 4, 20, 30, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.lineCap = 'round';
+  // Legs: thigh + shin with knee, boot at the foot
+  const drawLeg = (hipX, swing) => {
+    // Foot strides from ITS OWN hip (hipX + swing), so the two legs move in
+    // opposite directions and never cross. Knee sits at the hip->foot
+    // midpoint, bowed slightly outward from the body centre.
+    const footX = hipX + swing, footY = y + 24, hipY = yy + 6;
+    const kneeX = (hipX + footX) / 2 + (hipX - x) * 0.2, kneeY = (hipY + footY) / 2;
+    ctx.strokeStyle = pants; ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(hipX, hipY); ctx.lineTo(kneeX, kneeY); ctx.lineTo(footX, footY - 2);
+    ctx.stroke();
+    ctx.fillStyle = shadeColor(pants, -35);
+    ctx.beginPath(); ctx.ellipse(footX + 1.5, footY, 5, 3, 0, 0, Math.PI * 2); ctx.fill();
+  };
+  drawLeg(x - 5, legSwing);
+  drawLeg(x + 5, -legSwing);
+
+  // Torso with vertical shading
+  const torsoGrad = ctx.createLinearGradient(0, yy - 15, 0, yy + 9);
+  torsoGrad.addColorStop(0, shadeColor(shirt, 18));
+  torsoGrad.addColorStop(0.55, shirt);
+  torsoGrad.addColorStop(1, shadeColor(shirt, -28));
+  ctx.fillStyle = torsoGrad;
+  roundRectPath(x - 10, yy - 15, 20, 24, 5); ctx.fill();
+  // Shoulder caps
+  ctx.fillStyle = shadeColor(shirt, 8);
+  ctx.beginPath(); ctx.arc(x - 10, yy - 11, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(x + 10, yy - 11, 4, 0, Math.PI * 2); ctx.fill();
+  // Tattered hem for zombies
+  if (isZ) {
+    ctx.fillStyle = shadeColor(shirt, -12);
+    ctx.beginPath();
+    ctx.moveTo(x - 10, yy + 9);
+    for (let i = 0; i < 5; i++) {
+      ctx.lineTo(x - 10 + i * 5 + 2.5, yy + 13);
+      ctx.lineTo(x - 10 + i * 5 + 5, yy + 9);
+    }
+    ctx.closePath(); ctx.fill();
+  }
+  // Belt + buckle
+  ctx.fillStyle = shadeColor(pants, -25);
+  ctx.fillRect(x - 10, yy + 4, 20, 3);
+  ctx.fillStyle = '#c9a227';
+  ctx.fillRect(x - 1.5, yy + 4, 3, 3);
+  // Outfit details
+  if (opts.outfit === 'outfit_medic') {
+    ctx.fillStyle = '#d32f2f';
+    ctx.fillRect(x - 1.5, yy - 9, 3, 10);
+    ctx.fillRect(x - 5, yy - 5.5, 10, 3);
+  }
+  if (opts.outfit === 'outfit_stealth') {
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 7, yy - 8); ctx.lineTo(x + 7, yy - 8); ctx.stroke();
+  }
+
+  // Arms
+  if (isZ) {
+    const sway = walking ? Math.sin(phase) * 3 : 0;
+    const lean = opts.purple ? 4 : 0;
+    ctx.strokeStyle = shadeColor(skin, -8); ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, yy - 10); ctx.lineTo(x - 22, yy - 15 + sway - lean);
+    ctx.moveTo(x + 9, yy - 10); ctx.lineTo(x + 22, yy - 15 - sway - lean);
+    ctx.stroke();
+    // Clawed hands — centred 1px below the arm endpoint so they grip the tip
+    for (const sgn of [-1, 1]) {
+      const hx = x + sgn * 23, hy = yy - 14 - sway * sgn - lean;
+      ctx.fillStyle = skin;
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = shadeColor(skin, -45); ctx.lineWidth = 1.2;
+      for (let c = -1; c <= 1; c++) {
+        ctx.beginPath();
+        ctx.moveTo(hx + c * 2, hy + 3);
+        ctx.lineTo(hx + c * 3, hy + 6.5);
+        ctx.stroke();
+      }
+    }
+  } else {
+    // Left arm relaxed
+    ctx.strokeStyle = skin; ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 9, yy - 10);
+    ctx.quadraticCurveTo(x - 14, yy - 2, x - 13, yy + 3);
+    ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(x - 13, yy + 4, 2.8, 0, Math.PI * 2); ctx.fill();
+    // Right arm reaching to the gun
+    const ax = x + Math.cos(opts.aimAngle) * 16;
+    const ay = yy - 8 + Math.sin(opts.aimAngle) * 16;
+    const ex = (x + 9 + ax) / 2, ey = (yy - 10 + ay) / 2;
+    ctx.strokeStyle = skin; ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 9, yy - 10);
+    ctx.quadraticCurveTo(ex, ey - 2, ax, ay);
+    ctx.stroke();
+    ctx.fillStyle = skin;
+    ctx.beginPath(); ctx.arc(ax, ay, 3, 0, Math.PI * 2); ctx.fill();
+    drawGun(ax, ay, opts.aimAngle);
+  }
+
+  // Head (with a slight zombie head-tilt)
+  const hx = x, hy = yy - 24;
+  ctx.save();
+  if (isZ) { ctx.translate(hx, hy); ctx.rotate(opts.purple ? -0.09 : 0.12); ctx.translate(-hx, -hy); }
+  // Neck
+  ctx.fillStyle = shadeColor(skin, -15);
+  ctx.fillRect(hx - 3, hy + 7, 6, 4);
+  const headGrad = ctx.createRadialGradient(hx - 3, hy - 4, 2, hx, hy, 11);
+  headGrad.addColorStop(0, shadeColor(skin, 25));
+  headGrad.addColorStop(1, shadeColor(skin, -12));
+  ctx.fillStyle = headGrad;
+  ctx.beginPath(); ctx.arc(hx, hy, 9.5, 0, Math.PI * 2); ctx.fill();
+  // Ear
+  ctx.fillStyle = shadeColor(skin, -15);
+  ctx.beginPath(); ctx.arc(hx + 9, hy + 1, 2, 0, Math.PI * 2); ctx.fill();
+  if (isZ) {
+    // Rots and blemishes
+    ctx.fillStyle = shadeColor(skin, -45);
+    ctx.beginPath(); ctx.arc(hx + 5, hy + 4, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx - 6, hy - 2, 1.2, 0, Math.PI * 2); ctx.fill();
+    // Glowing eyes
+    ctx.save();
+    if (opts.purple) { ctx.shadowColor = opts.eyeColor || '#ffea00'; ctx.shadowBlur = 6; }
+    ctx.fillStyle = opts.eyeColor || '#1b5e20';
+    ctx.fillRect(hx - 6.5, hy - 3, 4, 3);
+    ctx.fillRect(hx + 2.5, hy - 3, 4, 3);
+    ctx.restore();
+    ctx.fillStyle = 'rgba(0,0,0,0.75)';
+    ctx.fillRect(hx - 5.2, hy - 2.2, 1.5, 1.5);
+    ctx.fillRect(hx + 3.8, hy - 2.2, 1.5, 1.5);
+    // Open jaw with teeth
+    ctx.fillStyle = 'rgba(20,10,10,0.9)';
+    roundRectPath(hx - 4, hy + 4, 8, 4.5, 2); ctx.fill();
+    ctx.fillStyle = '#e8e3d0';
+    ctx.fillRect(hx - 2.5, hy + 4.2, 1.2, 1.6);
+    ctx.fillRect(hx + 1.3, hy + 4.2, 1.2, 1.6);
+  } else {
+    // Hair
+    ctx.fillStyle = '#4e342e';
+    ctx.beginPath();
+    ctx.arc(hx, hy - 1, 9.5, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.closePath(); ctx.fill();
+    // Eyes tracking the aim direction
+    const lox = Math.cos(opts.aimAngle) * 1.2, loy = Math.sin(opts.aimAngle) * 1.2;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.ellipse(hx - 3.5, hy - 1.5, 2.4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(hx + 3.5, hy - 1.5, 2.4, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#263238';
+    ctx.beginPath(); ctx.arc(hx - 3.5 + lox, hy - 1.5 + loy, 1.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(hx + 3.5 + lox, hy - 1.5 + loy, 1.2, 0, Math.PI * 2); ctx.fill();
+    // Brows + mouth
+    ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(hx - 6, hy - 5); ctx.lineTo(hx - 1.5, hy - 5.5);
+    ctx.moveTo(hx + 1.5, hy - 5.5); ctx.lineTo(hx + 6, hy - 5);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(60,30,30,0.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(hx, hy + 4, 2.5, 0.15, Math.PI - 0.15); ctx.stroke();
+  }
+  ctx.restore();
+  ctx.lineCap = 'butt';
+}
+
+function drawCoin(c) {
+  const t = performance.now() / 1000;
+  const spin = Math.sin(t * 2.4 + c.pulse);           // fake 3D spin
+  const pulse = 1 + 0.06 * Math.sin(t * 4 + c.pulse);
+  const sx = Math.max(0.15, Math.abs(spin)) * pulse;
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.shadowColor = 'rgba(255,193,7,0.85)';
+  ctx.shadowBlur = 12 * pulse;
+  ctx.scale(sx, pulse);
+  // Gold body with radial depth
+  const rim = ctx.createRadialGradient(0, 0, c.r * 0.2, 0, 0, c.r);
+  rim.addColorStop(0, '#ffe082');
+  rim.addColorStop(0.7, '#ffb300');
+  rim.addColorStop(1, '#e65100');
+  ctx.fillStyle = rim;
+  ctx.beginPath(); ctx.arc(0, 0, c.r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  // Inner ring + dollar
+  ctx.strokeStyle = 'rgba(122,77,0,0.55)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 0, c.r * 0.68, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#7a4d00';
+  ctx.font = `bold ${Math.round(c.r * 1.05)}px Georgia, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('$', 0, 1);
+  // Specular glint
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.beginPath(); ctx.ellipse(-c.r * 0.35, -c.r * 0.4, c.r * 0.22, c.r * 0.12, -0.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawBullet(b) {
+  const id = equippedCosmetics.bullet;
+  const sp = Math.hypot(b.vx, b.vy) || 1;
+  const ux = b.vx / sp, uy = b.vy / sp;
+  // Directional motion streak
+  const streakLen = 26;
+  const grad = ctx.createLinearGradient(b.x - ux * streakLen, b.y - uy * streakLen, b.x, b.y);
+  grad.addColorStop(0, 'rgba(255,235,59,0)');
+  grad.addColorStop(1, 'rgba(255,235,59,0.5)');
+  ctx.strokeStyle = grad; ctx.lineWidth = Math.max(2, b.r); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(b.x - ux * streakLen, b.y - uy * streakLen);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  // Body (cosmetic shape)
+  ctx.save();
+  if (id === 'bullet_pink') {
+    ctx.shadowColor = '#f48fb1'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#f48fb1';
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? b.r * 0.5 : b.r + 3;
+      const a = -Math.PI / 2 + i * Math.PI / 5;
+      i ? ctx.lineTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r) : ctx.moveTo(b.x + Math.cos(a) * r, b.y + Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill();
+  } else if (id === 'bullet_diamond') {
+    ctx.shadowColor = '#4fc3f7'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#4fc3f7';
+    ctx.translate(b.x, b.y); ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-b.r, -b.r, b.r * 2, b.r * 2);
+  } else if (id === 'bullet_ring') {
+    ctx.shadowColor = '#ff9800'; ctx.shadowBlur = 10;
+    ctx.strokeStyle = '#ff9800'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.stroke();
+  } else if (id === 'bullet_neon') {
+    ctx.shadowColor = '#69f0ae'; ctx.shadowBlur = 14;
+    ctx.fillStyle = '#69f0ae';
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill();
+  } else {
+    ctx.shadowColor = '#ffeb3b'; ctx.shadowBlur = 10;
+    ctx.fillStyle = '#ffeb3b';
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+  // White-hot core
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(b.x - ux, b.y - uy, b.r * 0.45, 0, Math.PI * 2); ctx.fill();
+}
+
+// Laser Guider: simulate the shot, draw up to the first bounce and a
+// short stretch past it, so you can plan the ricochet before firing.
+function drawLaserPreview() {
+  const dx = mouse.x - player.x, dy = mouse.y - player.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const sim = {
+    x: player.x + (dx/len) * (player.r + 10),
+    y: player.y + (dy/len) * (player.r + 10),
+    vx: dx/len, vy: dy/len,
+    r: upgrades.big ? 8 : 5
+  };
+  const pts = [[player.x, player.y], [sim.x, sim.y]];
+  let bounced = false, afterBounceDist = 0;
+  for (let step = 0; step < 500; step++) {
+    sim.x += sim.vx * 2; sim.y += sim.vy * 2;
+    if (bounced) { afterBounceDist += 2; if (afterBounceDist > 60) break; }
+    if (sim.x - sim.r < 0) { sim.x = sim.r; sim.vx *= -1; if (!bounced) { bounced = true; pts.push([sim.x, sim.y]); } }
+    if (sim.x + sim.r > W) { sim.x = W - sim.r; sim.vx *= -1; if (!bounced) { bounced = true; pts.push([sim.x, sim.y]); } }
+    if (sim.y - sim.r < 0) { sim.y = sim.r; sim.vy *= -1; if (!bounced) { bounced = true; pts.push([sim.x, sim.y]); } }
+    if (sim.y + sim.r > H) { sim.y = H - sim.r; sim.vy *= -1; if (!bounced) { bounced = true; pts.push([sim.x, sim.y]); } }
+    for (const wall of walls) {
+      if (bounceBulletOffWall(sim, wall) && !bounced) { bounced = true; pts.push([sim.x, sim.y]); }
+    }
+    if (step % 10 === 0 || bounced) pts.push([sim.x, sim.y]);
+  }
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,80,80,0.9)'; ctx.lineWidth = 2;
+  ctx.shadowColor = 'rgba(255,60,60,0.8)'; ctx.shadowBlur = 8;
+  ctx.setLineDash([7, 6]);
+  ctx.lineDashOffset = -((performance.now() / 40) % 13); // marching dashes
+  ctx.beginPath();
+  pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+  ctx.stroke();
+  ctx.restore();
+  // Impact reticle at the end of the preview
+  const [ix, iy] = pts[pts.length - 1];
+  ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ix, iy, 5, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(ix - 9, iy); ctx.lineTo(ix - 3, iy);
+  ctx.moveTo(ix + 3, iy); ctx.lineTo(ix + 9, iy);
+  ctx.moveTo(ix, iy - 9); ctx.lineTo(ix, iy - 3);
+  ctx.moveTo(ix, iy + 3); ctx.lineTo(ix, iy + 9);
+  ctx.stroke();
+}
+
+function drawCrosshair() {
+  const mx = Math.max(8, Math.min(W - 8, mouse.x));
+  const my = Math.max(8, Math.min(H - 8, mouse.y));
+  const active = running && !gameOver && !won;
+  ctx.save();
+  ctx.strokeStyle = active ? 'rgba(255,120,120,0.95)' : 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 1.6;
+  ctx.shadowColor = active ? 'rgba(255,60,60,0.8)' : 'rgba(255,255,255,0.4)';
+  ctx.shadowBlur = 4;
+  ctx.beginPath(); ctx.arc(mx, my, 8, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(mx - 14, my); ctx.lineTo(mx - 5, my);
+  ctx.moveTo(mx + 5, my); ctx.lineTo(mx + 14, my);
+  ctx.moveTo(mx, my - 14); ctx.lineTo(mx, my - 5);
+  ctx.moveTo(mx, my + 5); ctx.lineTo(mx, my + 14);
+  ctx.stroke();
+  ctx.fillStyle = active ? '#ff5252' : 'rgba(255,255,255,0.7)';
+  ctx.beginPath(); ctx.arc(mx, my, 1.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+function drawPanelOverlay(title, titleColor, lines) {
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(0, 0, W, H);
+  const pw = 580, ph = 210;
+  const px = (W - pw) / 2, py = (H - ph) / 2;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 30;
+  ctx.fillStyle = 'rgba(12,18,12,0.94)';
+  roundRectPath(px, py, pw, ph, 14); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = titleColor; ctx.lineWidth = 2;
+  roundRectPath(px, py, pw, ph, 14); ctx.stroke();
+  ctx.restore();
+  ctx.textAlign = 'center';
+  ctx.save();
+  ctx.shadowColor = titleColor; ctx.shadowBlur = 18;
+  ctx.fillStyle = titleColor;
+  ctx.font = 'bold 42px "Segoe UI", sans-serif';
+  ctx.fillText(title, W / 2, py + 78);
+  ctx.restore();
+  ctx.fillStyle = '#cfe8cf';
+  ctx.font = '19px "Segoe UI", sans-serif';
+  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, py + 122 + i * 32));
+}
+
+function draw() {
+  // Screen shake wrapper
+  ctx.save();
+  if (shakeT > 0) {
+    const k = shakeT / 14;
+    ctx.translate((Math.random() - 0.5) * shakeMag * k * 2, (Math.random() - 0.5) * shakeMag * k * 2);
+  }
+  // Floor + decor
+  ctx.fillStyle = floorPattern;
+  ctx.fillRect(-10, -10, W + 20, H + 20);
+  drawDecor();
+  for (const w of walls) drawWall(w);
+  for (const c of coinsOnField) drawCoin(c);
+  for (const b of bullets) drawBullet(b);
+  // Aim guide
+  if (running && !gameOver && !won) {
+    if (upgrades.laser) drawLaserPreview();
+    else {
+      const dx = mouse.x - player.x, dy = mouse.y - player.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const g = ctx.createLinearGradient(player.x, player.y, player.x + dx/len * 90, player.y + dy/len * 90);
+      g.addColorStop(0, 'rgba(255,255,255,0.4)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = g; ctx.lineWidth = 1.5; ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.moveTo(player.x + dx/len * 24, player.y + dy/len * 24);
+      ctx.lineTo(player.x + dx/len * 90, player.y + dy/len * 90);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // Zombies
+  const zSkin = zombieSkin();
+  for (const z of zombies) {
+    if (z.purple) {
+      drawHumanoid(z.x, z.y, {
+        skin: '#ba68c8', shirt: '#4a148c', pants: '#311b92', eyeColor: '#ffea00',
+        zombie: true, purple: true, walking: true, walkPhase: z.phase || 0
+      });
+      // HP pips: 3 for a full-health purple zombie
+      for (let p = 0; p < 3; p++) {
+        ctx.fillStyle = p < z.hp ? '#ce93d8' : 'rgba(255,255,255,0.15)';
+        ctx.beginPath(); ctx.arc(z.x - 12 + p * 12, z.y - 44, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1; ctx.stroke();
+      }
+    } else {
+      drawHumanoid(z.x, z.y, {
+        skin: zSkin.skin, shirt: zSkin.shirt, pants: zSkin.pants, eyeColor: zSkin.eye,
+        zombie: true, walking: !!z.moving, walkPhase: z.phase || 0
+      });
+    }
+    if (z.hitFlash > 0) {
+      const k = z.hitFlash / 8;
+      ctx.strokeStyle = `rgba(255,82,82,${0.4 + 0.6 * k})`; ctx.lineWidth = 2 + 2 * k;
+      ctx.beginPath(); ctx.arc(z.x, z.y - 6, 28 + (1 - k) * 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+  }
+  // Player
+  if (!(player.invuln > 0 && Math.floor(player.invuln / 6) % 2 === 0)) {
+    const outfit = outfitColors();
+    drawHumanoid(player.x, player.y, {
+      skin: '#ffcc80', shirt: outfit.shirt, pants: outfit.pants,
+      outfit: equippedCosmetics.outfit,
+      aimAngle: Math.atan2(mouse.y - player.y, mouse.x - player.x)
+    });
+    if (shields > 0) {
+      const t = performance.now() / 300;
+      ctx.save();
+      ctx.strokeStyle = `rgba(79,195,247,${0.55 + 0.25 * Math.sin(t)})`;
+      ctx.shadowColor = 'rgba(79,195,247,0.8)'; ctx.shadowBlur = 10;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(player.x, player.y - 4, 30, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  drawFx();
+  ctx.restore(); // end shake
+  if (shakeT > 0) shakeT--; else shakeMag = 0;
+  // Vignette (screen-locked)
+  ctx.drawImage(vignette, 0, 0);
+  // Crosshair
+  drawCrosshair();
+  // Overlays
+  if (won) {
+    drawPanelOverlay(`LEVEL ${level} CLEARED!`, '#aed581', [
+      `Score: ${score}   |   Lives left: ${lives}   |   Coins: ${coinBalance}`,
+      'Shop is open below — spend coins, then press Next Level (or Enter).'
+    ]);
+  }
+  if (gameOver) {
+    drawPanelOverlay('GAME OVER', '#ef5350', [
+      `Reached Level ${level}   |   Score: ${score}`,
+      'Press Start to run it back.'
+    ]);
+  }
+}
+
+function loop() {
+  updateFx();
+  if (running && !gameOver && !won) {
+    if (player.invuln > 0) player.invuln--;
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      if (!updateBullet(bullets[i])) bullets.splice(i, 1);
+    }
+    updateWalkers();
+    updateHud();
+    if (zombies.length === 0) {
+      won = true; running = false;
+      bestLevel = Math.max(bestLevel, level);
+      bestScore = Math.max(bestScore, score);
+      saveProgress();
+      document.getElementById('nextBtn').disabled = false;
+      document.getElementById('message').textContent =
+        `Level ${level} cleared! You heal +1 life. Shop is open below — buy, then press Next Level (or Enter).`;
+      renderShop();
+      updateHud();
+    }
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Input: mouse aim + click / Space to shoot
+mouse = { x: W/2, y: 200 };
+window.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); shoot(); }
+  if (e.key === 'Enter' && !running) {
+    if (won) nextLevel();
+    else startRun(true); // idle or after death: replay the initial preview world
+  }
+});
+window.addEventListener('mousemove', e => {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) * (W / r.width);
+  mouse.y = (e.clientY - r.top) * (H / r.height);
+});
+window.addEventListener('click', e => {
+  if (e.target.closest('button')) return; // don't fire when pressing Start/Restart/Next/Shop buttons
+  shoot();
+});
+
+document.getElementById('startBtn').addEventListener('click', () => startRun(true));
+document.getElementById('restartBtn').addEventListener('click', requestRestart);
+document.getElementById('nextBtn').addEventListener('click', nextLevel);
+document.getElementById('resetProgressBtn').addEventListener('click', () => {
+  upgrades = { ...DEFAULT_UPGRADES };
+  ownedCosmetics = [...FREE_COSMETICS];
+  equippedCosmetics = { ...DEFAULT_EQUIPPED };
+  coinBalance = 0; bestLevel = 1; bestScore = 0;
+  saveProgress(); refreshFloorPattern(); renderShop(); renderCosmetics(); updateHud();
+  document.getElementById('message').textContent = 'All progress, upgrades, coins and cosmetics reset.';
+});
+
+// Idle backdrop before first start
+{
+  const spots = pickZombieSpots(levelConfig(1).zombieCount);
+  walls = generateWalls(spots, levelConfig(1).wallCount);
+  coinsOnField = generateCoins(spots);
+  generateDecor();
+  level = 1; levelZombieTotal = levelConfig(1).zombieCount;
+  player = { x: PLAYER_POS.x, y: PLAYER_POS.y, r: 14, invuln: 0 };
+  zombies = spots.map(([x, y]) => ({ x, y, r: 16, moving: false, purple: false, hp: 1, hitFlash: 0, phase: 0, speed: 0 }));
+  bullets = []; shields = upgrades.shield ? 1 : 0;
+  lives = maxLives(); score = 0;
+  running = false; gameOver = false; won = false;
+  // Snapshot the preview world, so Start replays exactly what was shown
+  initialWorld = {
+    spots: spots.map(s => [...s]),
+    walls: walls.map(w => ({ ...w })),
+    coins: coinsOnField.map(c => ({ ...c })),
+    decor: decor.map(d => ({ ...d })),
+  };
+  updateHud();
+  renderCosmetics();
+}
+loop();
+</script>
+</body>
+</html>

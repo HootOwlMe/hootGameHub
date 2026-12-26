@@ -100,7 +100,7 @@
   .s0,.s2,.s4,.s6,.s8{ --cd:var(--secA,#274f41); }
   .s1,.s3,.s5,.s7    { --cd:var(--secB,#40274f); }
   .cell.filled{
-    background-image: var(--blockTex, none);   // per-theme block texture (board stays flat)
+    background-image: var(--blockTex, none);   /* per-theme block texture (board stays flat) */
     box-shadow:
       inset 0 3px 0 rgba(255,255,255,.30),
       inset 0 -4px 0 rgba(0,0,0,.30),
@@ -372,7 +372,9 @@ const THEMES = {
     tex:"repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 1px, transparent 1px 3px), radial-gradient(circle at 32% 28%, rgba(255,255,255,.2), transparent 55%)",
     colors:{ single:"#f1f4f7", domino:"#d3dae1", line3:"#b5bec7", line4:"#97a2ad", line5:"#e2e8ed", square2:"#c4ccd4", corner:"#a6b0ba", bigL:"#5b6774", T:"#8893a0", tallT:"#6a7683", plus:"#ffffff", snake:"#798591", diag3:"#5f6b79" } }
 };
-let curTheme = localStorage.getItem("bb9_theme")||"neon";
+function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ /* private mode etc. */ } }
+let curTheme = lsGet("bb9_theme")||"neon";
 if(!THEMES[curTheme]) curTheme="neon";
 function themeColor(fam){ const t=THEMES[curTheme]; return (t.colors&&t.colors[fam])||"#9aa3b2"; }
 function applyTheme(key, persist=true){
@@ -384,7 +386,7 @@ function applyTheme(key, persist=true){
   for(let i=0;i<cells.length;i++) if(board[i]) paintCell(i);   // re-color already-placed blocks
   renderTray();
   buildThemeMenu();
-  if(persist) localStorage.setItem("bb9_theme",key);
+  if(persist) lsSet("bb9_theme",key);
 }
 function buildThemeMenu(){
   const m=$("themeMenu"); if(!m) return;
@@ -410,8 +412,10 @@ void POOL; // kept for reference / debugging
 let board, cells=[];          // board[i]: null | color ; cells: DOM elements row-major
 let tray = [null,null,null];  // pieces in the side slots
 let score=0, combo=0, over=false;
-let best = +(localStorage.getItem("bb9_best")||0);
-let muted = localStorage.getItem("bb9_muted")==="1";
+let best = +(lsGet("bb9_best")||0);
+let muted = lsGet("bb9_muted")==="1";
+let justBeatBest = false; // set by updateHud() only when the best actually improves
+let gameOverTimer = null; // pending game-over overlay (cancelled by newGame)
 
 const $ = id => document.getElementById(id);
 const boardEl=$("board"), dragPieceEl=$("dragPiece");
@@ -535,15 +539,21 @@ function startDrag(e, idx){
   // position AFTER `drag` is set (positionClone reads drag.cs)
   positionClone(e.clientX-grabDX, e.clientY-grabDY, piece, null, pos);
 
+  const onMove=ev=>{ if(drag) onDragMove(ev); };
   const up=ev=>{
+    // detach all three listeners so a cancelled / re-rendered piece doesn't
+    // accumulate duplicate handlers on every drag
+    el.removeEventListener("pointermove", onMove);
+    el.removeEventListener("pointerup", up);
+    el.removeEventListener("pointercancel", up);
     // a real drop places the piece; pointercancel (gesture interrupted by
     // the browser/OS) just aborts without placing
     finishDrag(ev.type!=="pointercancel");
     try{ el.releasePointerCapture(e.pointerId); }catch(_){}
   };
-  el.addEventListener("pointermove", ev=>{ if(drag) onDragMove(ev); });
-  el.addEventListener("pointerup", up, {once:true});
-  el.addEventListener("pointercancel", up, {once:true});
+  el.addEventListener("pointermove", onMove);
+  el.addEventListener("pointerup", up);
+  el.addEventListener("pointercancel", up);
 
   sfxPick();
 }
@@ -703,7 +713,7 @@ function placePiece(idx,col,row){
 /* ---------------- HUD / feedback ---------------- */
 function updateHud(){
   $("scoreVal").textContent=score;
-  if(score>best){ best=score; localStorage.setItem("bb9_best",best); }
+  if(score>best){ best=score; justBeatBest=true; lsSet("bb9_best",best); }
   $("bestVal").textContent=best;
 }
 function floatScore(txt, sub){
@@ -718,13 +728,15 @@ function floatScore(txt, sub){
 function gameOver(){
   over=true;
   sfxOver();
-  const isBest = score>=best && score>0;
+  const isBest = justBeatBest; // updateHud() already raised best to score, so score>=best is always true
   $("finalScore").textContent=score;
   $("newBestTag").style.display=isBest?"block":"none";
   $("finalBest").textContent="Best: "+best;
-  setTimeout(()=>$("overlay").classList.add("show"), 450);
+  gameOverTimer = setTimeout(()=>$("overlay").classList.add("show"), 450);
 }
 function newGame(){
+  if(gameOverTimer){ clearTimeout(gameOverTimer); gameOverTimer=null; } // else a pending game-over reappears over the fresh board
+  justBeatBest=false;
   board=new Array(SIZE*SIZE).fill(null);
   score=0; combo=0; over=false;
   for(let i=0;i<3;i++) tray[i]=randomPiece();
@@ -759,7 +771,7 @@ function sfxOver(){ [392,311,262,196].forEach((f,i)=>tone(f,i*.18,.22,"sawtooth"
 $("newGameBtn").addEventListener("click",()=>{ ac(); newGame(); });
 $("againBtn").addEventListener("click",()=>{ ac(); newGame(); });
 $("muteBtn").addEventListener("click",function(){
-  muted=!muted; localStorage.setItem("bb9_muted",muted?"1":"0");
+  muted=!muted; lsSet("bb9_muted",muted?"1":"0");
   this.textContent=muted?"🔇":"🔊";
 });
 $("themeBtn").addEventListener("click",(e)=>{ e.stopPropagation(); buildThemeMenu(); $("themeMenu").classList.toggle("hidden"); });
@@ -767,7 +779,7 @@ document.addEventListener("pointerdown",(e)=>{
   const m=$("themeMenu");
   if(m && !m.classList.contains("hidden") && !m.contains(e.target) && e.target.id!=="themeBtn") m.classList.add("hidden");
 });
-window.addEventListener("resize",layout);
+window.addEventListener("resize",()=>{ layout(); if(!drag) renderTray(); }); // re-size tray pieces too (not mid-drag)
 document.addEventListener("pointerdown",()=>ac(),{once:true}); // unlock audio on first gesture
 
 // init

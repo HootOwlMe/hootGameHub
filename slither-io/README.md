@@ -25,7 +25,7 @@ world border, you die — and your body becomes a trail of food for everyone els
 
 ## Features
 
-- 15 AI snakes that hunt food, dodge walls and bodies, and boost when chasing prey
+- 20 AI snakes that hunt food, dodge walls and bodies, and boost when chasing prey
 - Death drops: killed snakes turn into colored pellet trails (their own hue)
 - Camera follows you and zooms out as you grow; screen shake on death
 - Live leaderboard (top 10), score/kill HUD, death stats screen with respawn

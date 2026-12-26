@@ -106,9 +106,15 @@
     for (const u of D.UPGRADES) {
       if (u.effect && u.effect.allMult && S.upgrades.indexOf(u.id) >= 0) m *= u.effect.allMult;
     }
+    // Heavenly tiers are chained: same-key effects do NOT stack — the
+    // highest owned tier wins (e.g. 1.25 -> 1.5 -> 2, not 1.25*1.5*2).
+    let hAll = null;
     for (const h of D.H_UPGRADES) {
-      if (h.effect && h.effect.allMult && S.hUpgrades.indexOf(h.id) >= 0) m *= h.effect.allMult;
+      if (h.effect && h.effect.allMult && S.hUpgrades.indexOf(h.id) >= 0) {
+        hAll = hAll === null ? h.effect.allMult : Math.max(hAll, h.effect.allMult);
+      }
     }
+    if (hAll !== null) m *= hAll;
     return m;
   }
 
@@ -427,7 +433,7 @@
   let _achCd = 0;
   function tick(dtMs) {
     if (dtMs <= 0) return;
-    const dt = Math.min(dtMs, 6 * 3600e3); // safety cap; absences are handled by offline earnings on load
+    const dt = Math.min(dtMs, 48 * 3600e3); // cap at the longest offline window (48h heavenly tier); background tabs keep accruing up to that
     const t = now();
 
     S.stats.playtimeMs += dt;

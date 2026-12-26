@@ -381,6 +381,7 @@ class Game {
   let winBlocked = false;  // input frozen while the win overlay is up
   let animTimer = null;
   let pendingRes = null;
+  let loseTimer = null; // pending game-over overlay (cancelled by newGame)
 
   /* ---------- helpers ---------- */
 
@@ -464,7 +465,8 @@ class Game {
       show(winOv);
     } else if (!game.canMove()) {
       dead = true;
-      setTimeout(() => show(loseOv), 400); // let the last slide land first
+      clearTimeout(loseTimer);
+      loseTimer = setTimeout(() => show(loseOv), 400); // let the last slide land first
     }
   }
 
@@ -480,6 +482,7 @@ class Game {
   }
 
   function newGame() {
+    if (loseTimer) { clearTimeout(loseTimer); loseTimer = null; } // else a pending game-over reappears over the fresh board
     if (animTimer) clearTimeout(animTimer);
     animTimer = null;
     pendingRes = null;
@@ -508,7 +511,7 @@ class Game {
 
   document.addEventListener("keydown", (e) => {
     const dir = KEY_DIRS[e.code];
-    if (!dir) return;
+    if (!dir || dead || winBlocked) return;
     e.preventDefault();
     tryMove(dir);
   });
@@ -522,8 +525,10 @@ class Game {
     tY = e.touches[0].clientY;
   }, { passive: true });
 
+  boardEl.addEventListener("touchcancel", () => { tX = tY = null; });
+
   boardEl.addEventListener("touchend", (e) => {
-    if (tX === null || tY === null) return;
+    if (tX === null || tY === null || !e.changedTouches.length) { tX = tY = null; return; }
     const dx = e.changedTouches[0].clientX - tX;
     const dy = e.changedTouches[0].clientY - tY;
     tX = tY = null;

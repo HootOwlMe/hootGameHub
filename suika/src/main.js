@@ -165,26 +165,29 @@ function handleMerges() {
   if (!mergesEnabled) return;
   for (var pass = 0; pass < 12; pass++) {
     var bs = world.bodies;
-    var pairs = [], used = {};
+    // Pairs hold body REFERENCES, not indices: mergePair() splices
+    // world.bodies, so index-based pairs go stale after the first merge
+    // in the same pass (wrong bodies merged, or undefined).
+    var pairs = [], used = new Set();
     for (var i = 0; i < bs.length; i++) {
-      if (used[i]) continue;
+      if (used.has(bs[i])) continue;
       for (var j = i + 1; j < bs.length; j++) {
-        if (used[j] || bs[j].tier !== bs[i].tier) continue;
+        if (used.has(bs[j]) || bs[j].tier !== bs[i].tier) continue;
         var dx = bs[i].x - bs[j].x, dy = bs[i].y - bs[j].y;
         // resting contacts sit at ~PHYS.slop (0.5px) penetration, so the
         // merge tolerance must be BELOW that — contact means merge, as in Suika.
         // Also count overlap seen ANYWHERE this frame: a fast side-impact is
         // separated by the solver before frame end, without this it would roll off
-        var key = bs[i].id < bs[j].id ? bs[i].id * 1048576 + bs[j].id : bs[j].id * 1048576 + bs[i].id;
+        var key = bs[i].id < bs[j].id ? bs[i].id + ':' + bs[j].id : bs[j].id + ':' + bs[i].id;
         var hit = world.contactPen.get(key);
         // count the drawn border as part of each fruit's radius, so fruits
         // merge when their VISIBLE edges touch (outline extends r by lw/2)
         var pen = Math.max(visRadius(bs[i].r) + visRadius(bs[j].r) - Math.sqrt(dx * dx + dy * dy), hit ? hit.p : 0);
-        if (pen > 0.35) { pairs.push([i, j]); used[i] = 1; used[j] = 1; break; }
+        if (pen > 0.35) { pairs.push([bs[i], bs[j]]); used.add(bs[i]); used.add(bs[j]); break; }
       }
     }
     if (!pairs.length) return;
-    for (var p = 0; p < pairs.length; p++) mergePair(bs[pairs[p][0]], bs[pairs[p][1]]);
+    for (var p = 0; p < pairs.length; p++) mergePair(pairs[p][0], pairs[p][1]);
   }
 }
 
@@ -220,7 +223,7 @@ function mergePair(a, b) {
   var nb = new Body(x, y, f.r);
   // carry a share of the tangential slide at impact into the merged fruit,
   // so a fruit that skids along its partner's flank keeps rolling that way
-  var hKey = a.id < b.id ? a.id * 1048576 + b.id : b.id * 1048576 + a.id;
+  var hKey = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id;
   var hitC = world.contactPen.get(hKey);
   // 1/3-strength transfer: a gentle nudge in the slide direction, not a shove
   var tvx = hitC ? Math.max(-600, Math.min(600, (hitC.x * 0.55) / 3)) : 0;
@@ -309,7 +312,7 @@ function update(dt) {
   // ends the game by STAYING above the red line: both timers accumulate while
   // bodies' TOP edges are at/above DANGER_Y and decay fast when they aren't,
   // so a fruit in transit can never reach threshold (a drop crosses the zone
-  // in ≤ ~0.4s even for a watermelon, vs 0.6s / 0.18s gates). Two tiers of
+  // in ≤ ~0.4s even for a watermelon, vs 1.0s / 2.0s gates). Two tiers of
   // confidence:
   //   • 2+ fruits above the line → unambiguous overflow, short persistence gate
   //   • exactly one fruit above the line → longer grace window.
@@ -746,5 +749,5 @@ SFX.bindAutoResume(); // keep audio alive across mobile focus loss (iOS suspends
 refreshSoundIcon();
 fitCanvas();
 drawNextPreview();
-window.addEventListener('resize', fitCanvas);
+window.addEventListener('resize', function () { fitCanvas(); drawNextPreview(); }); // fitCanvas clears nextCanvas — redraw the preview
 requestAnimationFrame(frame);

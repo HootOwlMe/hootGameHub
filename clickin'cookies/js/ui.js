@@ -317,8 +317,8 @@
 
   /* ---------------- build: consumables ----------------------------------
    * Temporary power-ups. Each row shows a LIVE price (fixed cost + % of the
-   * current bank), and once bought it flips to an active countdown; buying
-   * again re-arms the full duration.
+   * current bank), and once bought it flips to an active countdown. Not
+   * buyable while active or on cooldown.
    * --------------------------------------------------------------------- */
   function buildConsumableList() {
     const ul = $('consumable-list');
@@ -509,8 +509,29 @@
     const ap = CC.ascensionBonusRate();
     if (ap > 0) m *= 1 + ap * S.stats.ascensions;
     D.UPGRADES.forEach(function (u) { if (u.effect && u.effect.allMult && S.upgrades.indexOf(u.id) >= 0) m *= u.effect.allMult; });
-    D.H_UPGRADES.forEach(function (h) { if (h.effect && h.effect.allMult && S.hUpgrades.indexOf(h.id) >= 0) m *= h.effect.allMult; });
-    return m * (CC.buffActive() ? CC.S.buff.mult : 1);
+    // Heavenly tiers: highest owned tier wins (mirrors game.js globalAll).
+    let hAll = null;
+    D.H_UPGRADES.forEach(function (h) {
+      if (h.effect && h.effect.allMult && S.hUpgrades.indexOf(h.id) >= 0) {
+        hAll = hAll === null ? h.effect.allMult : Math.max(hAll, h.effect.allMult);
+      }
+    });
+    if (hAll !== null) m *= hAll;
+    return m * (CC.buffActive() ? CC.S.buff.mult : 1) * consumableProdMultOf();
+  }
+
+  /** Active consumable production multiplier (mirrors game.js consumableProdMult),
+   *  so per-building display totals include it and sum to the real CpS. */
+  function consumableProdMultOf() {
+    let m = 1;
+    const S = CC.S, t = Date.now();
+    if (!S.consumableBuffs) return 1;
+    for (const id in S.consumableBuffs) {
+      if (S.consumableBuffs[id].until <= t) continue;
+      const c = D.CONSUMABLES.find(function (z) { return z.id === id; });
+      if (c && c.effect && c.effect.prodMult) m *= c.effect.prodMult;
+    }
+    return m;
   }
 
   function refreshStats() {
@@ -939,7 +960,7 @@
       if (!confirm('HARD RESET: erase ALL progress, including heavenly chips and achievements?')) return;
       if (!confirm('Are you absolutely sure? This cannot be undone.')) return;
       hardResetting = true; // stop beforeunload from re-saving the wiped state
-      try { window.localStorage.removeItem(CC.SAVE_KEY); } catch (e) {}
+      try { window.localStorage.removeItem(CC.SAVE_KEY); window.localStorage.removeItem(UI_KEY); } catch (e) {} // UI prefs too (theme / store width)
       location.reload();
     });
 

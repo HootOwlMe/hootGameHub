@@ -146,6 +146,11 @@ const uD = document.getElementById('uD'), uC = document.getElementById('uC'), uB
 const startBtn = document.getElementById('startBtn');
 const elF = scene.querySelector('.f'), elW = scene.querySelector('.w'), elB = scene.querySelector('.b'),
       elSp = scene.querySelector('.sp'), elK = scene.querySelector('.k'), qEl = scene.querySelector('.q');
+// Declared up front (not in the shop section below) so start()/renderShop()
+// can use them without relying on call timing vs. const initialisation.
+const shopEl = document.getElementById('shop');
+const resetUpgBtn = document.getElementById('resetUpg');
+let lastBest = -1;
 
 // ---------- Audio: Web Audio API, no external files ----------
 let AC = null, sfxOut = null, musicVol = null, musicOn = true;
@@ -841,8 +846,10 @@ function nextPlatform(y) {
 
   spawnX = nx;
   const p = pf(nx, y, type);
-  if (type === 'move')                                      // keep drifting shelves on screen
-    p.range = Math.max(30, Math.min(p.range, p.baseX - margin, W - margin - p.baseX - p.w));
+  if (type === 'move') {                                    // keep drifting shelves fully on screen
+    const maxRange = Math.min(p.baseX, W - p.baseX - p.w);  // distance to the nearer screen edge
+    p.range = Math.max(0, Math.min(p.range, maxRange));     // never force a minimum travel that overshoots
+  }
   return p;
 }
 
@@ -867,7 +874,7 @@ function start() {
   shldCap = 1 + S.up.aegis;                             // Aegis Plating: shield holds up to 3 pellets
   shld = S.up.ward > 0 ? shldCap : 0; goldT = 0; seenShld = false; seenGold = false;      // Warding Sigil rank 1: start with a full-charge shield
   revives = S.up.revive; invuln = 0;
-  spdMile = 0; seenEn = false;
+  spdMile = Math.floor(dStart / 500); seenEn = false; // init from start depth, like mile above (else a spurious 'tide quickens' on first frame)
   upB = 1 + .08 * S.up.bounce;     // Higher Bounce
   grvM = 1 - .045 * S.up.feather;  // Featherfall
   accM = 1 + .06 * S.up.keen;      // Keen Senses
@@ -1001,7 +1008,7 @@ function up(dt) {
   const t = H * .42;
   const cBef = cam;
   if (P.y < cam + t) cam += P.y - (cam + t);
-  camRate += ((cBef - cam) / dt - camRate) * Math.min(1, dt * 2.5);   // smoothed upward climb speed (px/s)
+  if (dt > 0) camRate += ((cBef - cam) / dt - camRate) * Math.min(1, dt * 2.5);   // smoothed upward climb speed (px/s) — guarded: dt=0 would NaN it forever
 
   best = Math.max(best, Math.floor(-cam / 12));
   if (best !== lastBest) { lastBest = best; uD.textContent = 'DEPTH ' + best; }   // textContent beats per-frame innerHTML
@@ -1871,16 +1878,16 @@ function dr() {
 }
 
 // ---------- shop UI: opens after death, spend depth coins ----------
-const shopEl = document.getElementById('shop');
 const sSum = document.getElementById('sSum');
 const tabUp = document.getElementById('tabUp'), tabSk = document.getElementById('tabSk');
-let lastEarned = 0, newBest = false, skAnims = [], lastBest = -1;
+let lastEarned = 0, newBest = false, skAnims = [];
 
 function upCost(u) { return Math.max(10, Math.round(u.base * Math.pow(u.mul, S.up[u.id]) / 10) * 10); }
 
 function renderShop() {
-  setResetArm(false);                       // fresh shop = disarmed reset button, visible on the Upgrades tab
-  resetUpgBtn.style.display = '';
+  setResetArm(false);                       // fresh shop = disarmed reset button
+  const onStab = document.querySelector('.stab.on');
+  resetUpgBtn.style.display = (!onStab || onStab.dataset.tab === 'up') ? '' : 'none'; // reset only lives in the Upgrades section
   sSum.innerHTML = 'Depth <b>' + best + '</b> · earned <b class="cnum">+' + lastEarned.toLocaleString() + ' ◈</b><br>Balance: <b class="cnum">' + S.coins.toLocaleString() + ' ◈</b><br>BEST: <b class="cnum">' + hi.toLocaleString() + '</b>' + (newBest ? ' — NEW BEST!' : '');
   tabUp.innerHTML = UPG.map(u => {
     const lvl = S.up[u.id], maxed = lvl >= u.max, c = upCost(u);
@@ -1967,8 +1974,7 @@ shareBtn.addEventListener('click', () => {
   copyTxt(txt, ok => { if (ok) { shareBtn.textContent = 'Copied ✓'; setTimeout(() => { shareBtn.textContent = 'Share Score'; }, 1400); } });
 });
 
-// reset upgrades: two-step confirm — first click arms it ("Are you sure?"), second click wipes all upgrade levels
-const resetUpgBtn = document.getElementById('resetUpg');
+// reset upgrades: two-step confirm — first click arms it ("Are you sure?"), second click wipes all upgrade levels (refunding what they cost)
 let resetArmed = false, resetTimer = null;
 function setResetArm(on) {
   resetArmed = on;
@@ -1980,6 +1986,10 @@ function setResetArm(on) {
 resetUpgBtn.addEventListener('click', () => {
   if (!resetArmed) { setResetArm(true); return; }
   clearTimeout(resetTimer);
+  // Refund the exact cumulative cost paid for every current level.
+  let refund = 0;
+  for (const u of UPG) for (let k = 0; k < S.up[u.id]; k++) refund += Math.max(10, Math.round(u.base * Math.pow(u.mul, k) / 10) * 10);
+  S.coins += refund;
   for (const u of UPG) S.up[u.id] = 0;
   saveShop();
   renderShop();                             // refreshes pips/costs and re-disarms the button

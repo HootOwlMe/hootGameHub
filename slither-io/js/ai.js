@@ -316,12 +316,12 @@ class BotBrain {
       }
       if (!best) best = rays[0];
     } else {
-      // Trapped: clearance first. When the repulsion field is active it
-      // points away from the surrounding walls — use -repel as a tiebreak so
-      // we push OUTWARD through the widest gap instead of circling inside.
+      // Trapped: clearance first. The repulsion field points AWAY from
+      // nearby segments (scanThreats sums (snake - segment) vectors), so
+      // use +repel as a tiebreak to push away from the surrounding bodies.
       const rm = threat ? threat.repelMag : 0;
       let hasRepel = false, rx = 0, ry = 0;
-      if (threat && rm > 0.02) { rx = -threat.repelX / rm; ry = -threat.repelY / rm; hasRepel = true; }
+      if (threat && rm > 0.02) { rx = threat.repelX / rm; ry = threat.repelY / rm; hasRepel = true; }
       for (const r of rays) {
         const dot = hasRepel ? Math.cos(r.a) * rx + Math.sin(r.a) * ry : 0;
         // Continuity matters less when truly boxed in — clearance rules.

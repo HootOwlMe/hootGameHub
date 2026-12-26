@@ -65,7 +65,7 @@ class Game {
     this.isTouch   = ("ontouchstart" in window) || navigator.maxTouchPoints > 0;
     this.stick     = null;          // {bx, by, kx, ky} base + knob, CSS px
     this.stickId   = null;          // identifier of the driving touch
-    this.lastTapAt = 0;             // for double-tap-hold boost detection
+    this.lastTapAt = -1e9;          // for double-tap-hold boost detection (far past, so the first tap never counts as a double)
 
     if (this.isTouch) {
       document.getElementById("help-steer").innerHTML  = "<b>Drag</b> the thumbstick to steer";
@@ -144,6 +144,8 @@ class Game {
     this.snakes = [];
     this.brains = [];
     this.pendingRespawns = [];
+    this.namePool = BOT_NAMES.slice();
+    this.shuffleNames();
     this.food = new FoodSystem();
     this.food.spawnRandom(FOOD_TARGET);
     for (let i = 0; i < BOT_COUNT; i++) this.createBot();
@@ -174,6 +176,13 @@ class Game {
       for (const s of this.snakes) {
         if (!s.alive) continue;
         if (dist2(x, y, s.x, s.y) < minHeadDist * minHeadDist) { ok = false; break; }
+        // Head distance alone isn't enough: a long body can reach far past
+        // its head, and spawning on it dies instantly on the first check.
+        const bodyR = s.radius + 30;
+        for (const seg of s.segments) {
+          if (dist2(x, y, seg.x, seg.y) < bodyR * bodyR) { ok = false; break; }
+        }
+        if (!ok) break;
       }
       if (ok) return { x, y };
     }
@@ -426,6 +435,17 @@ class Game {
     // Move every snake. The food system is passed in so boosting snakes can
     // shed their burned mass as a pellet trail behind them.
     for (const s of this.snakes) s.update(dt, this.food);
+
+    // Rebuild the segment grid at the POST-move positions — checkCollisions
+    // below must not query last frame's (stale) segment locations.
+    this.segGrid.clear();
+    for (const s of this.snakes) {
+      if (!s.alive) continue;
+      const r = s.radius;
+      for (const seg of s.segments) {
+        this.segGrid.insert(seg.x, seg.y, { x: seg.x, y: seg.y, r, snake: s });
+      }
+    }
 
     // Eating.
     for (const s of this.snakes) {
